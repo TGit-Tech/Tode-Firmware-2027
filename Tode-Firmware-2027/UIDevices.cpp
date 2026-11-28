@@ -29,7 +29,19 @@
 void DeviceEdit::DisplayScreen() {
   if(ScreenDisplayed) {return;} else {ScreenDisplayed=true;}
   ClearScreen(); uint8_t row=0;
- 
+
+  // Load Dit Record to determine devType.
+  DITSEngine::DeviceDIT dev = Dits.Device();
+  while(dev.Next(THISNODE)) {
+    if(dev.DevUID() == devUID) {
+      dev.DGetName(tmpDITName);
+      devAttr = dev.DevAttr();
+      devType = dev.DevType();
+      break;
+    }
+  }
+  if(devType==BNONE) {DBUIAERROR((devUID,HEX),("DeviceEdit::DisplayScreen <devUID> Dit Record not Found!")) return;}
+
   // Title
   if(devType==DT_ONOFF)     {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("On/Off"),WHTITLE);row++;}
   if(devType==DT_DIST)      {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("Sonar Dist"),WHTITLE);row++;}
@@ -85,18 +97,10 @@ void DeviceEdit::DisplayScreen() {
       for(uint8_t i=0;i<4;i++) {AddEnum(WHANAINMODE,i,EnumPinModes(i));}
   }
 
-  // Load Dit Records if they exist.   
-  DITSEngine::DeviceDIT dev = Dits.Device();
-  while(dev.Next(node.NodeIdx())) {
-    if(dev.DevUID() == devUID) {
-      dev.DGetName(tmpDITName);
-      devAttr = dev.DevAttr();
-      gotValue(NSDEVICEEDIT, WHDEVNAME, tmpDITName);
-      gotValue(NSDEVICEEDIT, WHACCESS, devAttr & DACCESSMSK);
-      gotValue(NSDEVICEEDIT, WHSCALE, devAttr & DSCALEMSK);
-      break;
-    }
-  }
+  // Load Widget Data.
+  gotValue(NSDEVICEEDIT, WHDEVNAME, tmpDITName);
+  gotValue(NSDEVICEEDIT, WHACCESS, devAttr & DACCESSMSK);
+  gotValue(NSDEVICEEDIT, WHSCALE, devAttr & DSCALEMSK);
 
   // Get Device Pointers for SETGS changes.
   switch(devType) {

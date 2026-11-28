@@ -7,7 +7,7 @@
 #include <TGTEbyte.h>
 
 #define RFSERIAL Serial3      // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-//#define RELAYNODE           // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+#define RELAYNODE           // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
 
 //UI
 Adafruit_ST7735 oDSP(/*cs*/6,/*dc*/7,/*rst*/5); //TFT(cs, dc(rs)(cd), rst)
@@ -91,10 +91,15 @@ void setup() {
   
     // Assign local device settings
     //NewOnOffDevice(uint8_t _devUID, uint8_t Pin, uint8_t _pnMode)
-    LDevs.NewOnOffDevice(R1devUID, 20, OUTPUT, true);
-    LDevs.NewOnOffDevice(R2devUID, 21, OUTPUT, true);
-    LDevs.NewOnOffDevice(R3devUID, 22, OUTPUT, true);
-    LDevs.NewOnOffDevice(R4devUID, 23, OUTPUT, true);
+    OnOff* R1 = LDevs.OnOffDevice(R1devUID, true, DRW);
+    R1->Pin1(20); R1->Pin1Mode(ACTIVELOWON);
+    OnOff* R2 = LDevs.OnOffDevice(R2devUID, true, DRW);
+    R2->Pin1(21); R2->Pin1Mode(ACTIVELOWON);
+    OnOff* R3 = LDevs.OnOffDevice(R3devUID, true, DRW);
+    R3->Pin1(22); R3->Pin1Mode(ACTIVELOWON);
+    OnOff* R4 = LDevs.OnOffDevice(R4devUID, true, DRW);
+    R4->Pin1(23); R4->Pin1Mode(ACTIVELOWON);
+
   #else
     DITS.UpdateThisNodeName("Handheld");
     //DITS.UpdateThisNodeRFAddr(0x0002);  // Make sure DITS has the correct RF Address on record. DON'T USE WITH RADIO
@@ -118,7 +123,7 @@ void loop() {
   }
 
   if(dUI.OnScreen!=nullptr) {
-    if(dUI.OnScreen->NScrIdx==NSTHISNODE) {
+    if(dUI.OnScreen->NScrIdx==THISNODE) {
       // Load Local Device Values on Every Loop
       DITSEngine::DeviceDIT dev = DITS.Device();
       while (dev.Next(0)) {
@@ -142,7 +147,7 @@ void loop() {
       uint16_t ScrIdx = dUI.OnScreen->NScrIdx;
       uint16_t WHdevUID = dUI.OnScreen->SelectedWHandleUID();
       uint16_t WValue = dUI.OnScreen->SelectedWValue();
-      if(ScrIdx==NSTHISNODE) {
+      if(ScrIdx==THISNODE) {
         // A Device was Set on This Node.
         uint16_t WHdevUID = dUI.OnScreen->SelectedWHandleUID();
         LDevs.Value(WHdevUID,dUI.OnScreen->SelectedWValue());

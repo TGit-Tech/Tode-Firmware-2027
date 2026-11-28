@@ -11,7 +11,7 @@
 // UI Navigation Screens & Navigation Commands
 // Nav Screens Dynamic
 #define NODEIDXMASK 0x00FF
-#define NSTHISNODE  0x0000
+#define THISNODE  0x0000
 #define NSNODEMAX   0x09FF   // Sub-Screen 9 of NodeIdx 255(FF).
 
 class NodeScreen : public TGTScreen {

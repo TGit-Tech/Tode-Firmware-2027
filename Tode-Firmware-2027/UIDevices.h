@@ -14,8 +14,8 @@
 // So Pin Numbers have to exclude 48-53
 class DeviceEdit : public TGTScreen {
 public:
-  DeviceEdit(Adafruit_GFX& _GFX, uint16_t _NScrIdx, DITImplement& _Dits, uint8_t _devUID, uint8_t _devType)
-  : TGTScreen(_GFX,_NScrIdx), Dits(_Dits), node(_Dits.Node(0)), devUID(_devUID), devType(_devType)
+  DeviceEdit(Adafruit_GFX& _GFX, uint16_t _NScrIdx, DITImplement& _Dits, const uint8_t _devUID)
+  : TGTScreen(_GFX,_NScrIdx), Dits(_Dits), devUID(_devUID)
   { tmpDITName = new char[Dits.DITNameChar]; }
   ~DeviceEdit() { delete[] tmpDITName; }
 
@@ -24,9 +24,8 @@ public:
   
 private:
   DITImplement& Dits;
-  DITSEngine::NodeDIT node;
-  uint8_t devUID;
-  const uint8_t devType;
+  const uint8_t devUID;
+  uint8_t devType = BNONE;
   uint8_t devAttr = 0;
   char* tmpDITName; // General use array for DIT get Names
   OnOff* devOnOff = nullptr;

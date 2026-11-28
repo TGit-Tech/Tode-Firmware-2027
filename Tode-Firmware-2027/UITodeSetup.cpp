@@ -50,7 +50,7 @@ void SetupMenu::DisplayScreen() {
   }
 
   DITSEngine::DeviceDIT dev = Dits.Device();
-  while (dev.Next(NSTHISNODE)) {
+  while (dev.Next(THISNODE)) {
     dev.DGetName(tmpDITName);
     AddEnum(WHDELDEV,dev.DevUID(),tmpDITName);
     AddEnum(WHEDITDEV,dev.DevUID(),tmpDITName);
@@ -85,7 +85,7 @@ uint8_t SetupMenu::Navigate(uint8_t _Button) {
       DelEnums(WHDELDEV);
       DelEnums(WHEDITDEV);
       DITSEngine::DeviceDIT dev = Dits.Device();
-      while (dev.Next(NSTHISNODE)) {          // Update Delete Device Enum List
+      while (dev.Next(THISNODE)) {          // Update Delete Device Enum List
         dev.DGetName(tmpDITName);
         AddEnum(WHDELDEV,dev.DevUID(),tmpDITName);
         AddEnum(WHEDITDEV,dev.DevUID(),tmpDITName);

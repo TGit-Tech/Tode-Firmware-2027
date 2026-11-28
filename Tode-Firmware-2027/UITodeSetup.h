@@ -4,7 +4,7 @@
 #include "DITImplement.h"
 #include <TGTEbyte.h>
 
-#define NSTHISNODE  0x0000
+#define THISNODE  0x0000
 #define NAVGETVALS    0xCC
 #define NAVGETSETVAL  0xCB    // Only Used to verify a SETVAL
 
