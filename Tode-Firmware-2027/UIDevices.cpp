@@ -4,17 +4,6 @@
 #define WHACCESS      0xDD00
 #define WHSCALE       0xDD01
 
-// OnOff
-#define WHIOPIN       0xDD02
-#define WHPINMODE     0xDD03
-// Sonar
-#define WHTRIGPIN     0xDD04
-#define WHTRIGMODE    0xDD05
-#define WHECHOPIN     0xDD06
-#define WHECHOMODE    0xDD07
-// AnaIn
-#define WHANAINPIN    0xDD08
-#define WHANAINMODE   0xDD09
 //-------------------------------------------------------------------------------------------------
 // DeviceEdit
 /*
@@ -43,16 +32,17 @@ void DeviceEdit::DisplayScreen() {
   if(devType==BNONE) {DBUIAERROR((devUID,HEX),("DeviceEdit::DisplayScreen <devUID> Dit Record not Found!")) return;}
 
   // Title
-  if(devType==DT_ONOFF)     {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("On/Off"),WHTITLE);row++;}
+  if(devType==DT_ONOFFOUT)  {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("On/Off Out"),WHTITLE);row++;}
+  if(devType==DT_ONOFFIN)   {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("On/Off In"),WHTITLE);row++;}
   if(devType==DT_DIST)      {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("Sonar Dist"),WHTITLE);row++;}
-  if(devType==DT_ANAINPUT)  {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("AnalogIn"),WHTITLE);row++;}
-  
+  if(devType==DT_ANAINPUT)  {NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), F("Analog In"),WHTITLE);row++;}
+
   // Name
   NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Name:"));
   NewWCharVal (row+1,TFT_COL_X(5), TFT_ROW_Y(row), Dits.DITNameChar, true, WHDEVNAME);row++;
 
   // DevAttr (Access & Scale)
-  if(devType==DT_ONOFF) {
+  if(devType==DT_ONOFFOUT) {
     NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Access:"));
     NewWEnumVal (row+1,TFT_COL_X(7), TFT_ROW_Y(row), true, WHACCESS);row++;
       AddEnum(WHACCESS,DRO,F("RO"));      // DRO-DRWSS defined in rf_dits.h
@@ -60,7 +50,7 @@ void DeviceEdit::DisplayScreen() {
       AddEnum(WHACCESS,DLWRO,F("LWRO"));
       AddEnum(WHACCESS,DRWSS,F("RWSS"));
   }
-  if(devType!=DT_ONOFF) {
+  if(devType!=DT_ONOFFOUT && devType!=DT_ONOFFIN) {
     NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Scale:"));
     NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHSCALE);row++;
       AddEnum(WHSCALE,DSCALE1,F("1"));    // DSCALE1-DSCALE1000 defined in rf_dits.h
@@ -69,50 +59,66 @@ void DeviceEdit::DisplayScreen() {
       AddEnum(WHSCALE,DSCALE1000,F("1K"));
   }
 
-  // Pins
-  if(devType==DT_ONOFF) {
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Pin:"));
-    NewWNumVal  (row+1,TFT_COL_X(4), TFT_ROW_Y(row), TBYTE+TDEC+TSET, WHIOPIN, PINNUMRNG);row++;
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("pinMode:"));
-    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHPINMODE);row++;
-      for(uint8_t i=0;i<4;i++) {AddEnum(WHPINMODE,i,EnumPinModes(i));}
+  // Pin1
+  const __FlashStringHelper* pinname; pinname=F("err");uint8_t col=6;
+  if(devType==DT_ONOFFOUT) {pinname = F("OPin:");}
+  if(devType==DT_ONOFFIN)  {pinname = F("IPin:");}
+  if(devType==DT_ANAINPUT) {pinname = F("IPin A");}
+  if(devType==DT_DIST)     {pinname = F("TrigPin:");col=8;}
+  NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), pinname);
+  if(devType==DT_ANAINPUT) { NewWNumVal(row+1,TFT_COL_X(col), TFT_ROW_Y(row), TBYTE+TDEC+TSET, SGPIN1, APINNUMRNG);row++; }
+  else                     { NewWNumVal(row+1,TFT_COL_X(col), TFT_ROW_Y(row), TBYTE+TDEC+TSET, SGPIN1, PINNUMRNG);row++; }
+  if(devType!=DT_ANAINPUT) {
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Active:"));
+    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, SG1ACTLOW);row++;
+      AddEnum(SG1ACTLOW,ACTHIGH,F("High"));
+      AddEnum(SG1ACTLOW,ACTLOW,F("Low"));
   }
+  if(devType!=DT_ONOFFOUT) {
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("PullUp:"));
+    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, SG1PULLUP);row++;
+      AddEnum(SG1PULLUP,false,F("false"));
+      AddEnum(SG1PULLUP,true,F("true"));
+  }
+  
+  // Pin2
   if(devType==DT_DIST) {
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("TrigPin:"));
-    NewWNumVal  (row+1,TFT_COL_X(8), TFT_ROW_Y(row), TBYTE+TDEC+TSET, WHTRIGPIN, PINNUMRNG);row++;
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("TrigMode:"));
-    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHTRIGMODE);row++;
-      for(uint8_t i=0;i<4;i++) {AddEnum(WHTRIGMODE,i,EnumPinModes(i));}
     NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("EchoPin:"));
-    NewWNumVal  (row+1,TFT_COL_X(8), TFT_ROW_Y(row), TBYTE+TDEC+TSET, WHECHOPIN, PINNUMRNG);row++;
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("EchoMode:")); // PINS 20,21 Only Harware Int.
-    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHECHOMODE);row++;
-      for(uint8_t i=0;i<4;i++) {AddEnum(WHECHOMODE,i,EnumPinModes(i));}    
+    NewWNumVal  (row+1,TFT_COL_X(8), TFT_ROW_Y(row), TBYTE+TDEC+TSET, SGPIN2, PINNUMRNG);row++;
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Active:"));
+    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, SG2ACTLOW);row++;
+      AddEnum(SG2ACTLOW,ACTHIGH,F("High"));
+      AddEnum(SG2ACTLOW,ACTLOW,F("Low"));    
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("PullUp:"));
+    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, SG2PULLUP);row++;
+      AddEnum(SG2PULLUP,false,F("false"));
+      AddEnum(SG2PULLUP,true,F("true"));
   }
   if(devType==DT_ANAINPUT) {
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Pin:"));
-    NewWNumVal  (row+1,TFT_COL_X(4), TFT_ROW_Y(row), TBYTE+TDEC+TSET, WHANAINPIN, PINNUMRNG);row++;
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("pinMode:"));
-    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHANAINMODE);row++;
-      for(uint8_t i=0;i<4;i++) {AddEnum(WHANAINMODE,i,EnumPinModes(i));}
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Samples(x4:"));
+    NewWNumVal  (row+1,TFT_COL_X(13), TFT_ROW_Y(row), TBYTE+TDEC+TSET, SGSAMPLES,0,7);row++; 
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("ROffset:"));
+    NewWNumVal  (row+1,TFT_COL_X(8), TFT_ROW_Y(row), TSINT+TDEC+TSETPD, SGROFFSET);row++;
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Mult/1K:"));
+    NewWNumVal  (row+1,TFT_COL_X(8), TFT_ROW_Y(row), TSINT+TDEC+TSETPD, SGMULTNRT);row++;
   }
 
-  // Load Widget Data.
+  // Load Widget Dit Data.
   gotValue(NSDEVICEEDIT, WHDEVNAME, tmpDITName);
   gotValue(NSDEVICEEDIT, WHACCESS, devAttr & DACCESSMSK);
   gotValue(NSDEVICEEDIT, WHSCALE, devAttr & DSCALEMSK);
 
-  // Get Device Pointers for SETGS changes.
-  switch(devType) {
-    case DT_ONOFF: 
-      devOnOff = Dits.LDev.OnOffDevice(devUID,true); 
-      if(devOnOff!=nullptr) {
-        devOnOff->devAttr=devAttr;
-        gotValue(NSDEVICEEDIT, WHIOPIN, devOnOff->Pin1());
-        gotValue(NSDEVICEEDIT, WHPINMODE, devOnOff->Pin1Mode());
-      }
-      break;
-  }
+  // Load Widget LDev Data.
+  Dits.LDev.LoadDevice(devUID,devType); // Ensure device exists
+  gotValue(NSDEVICEEDIT, SGPIN1,    Dits.LDev.Setg(devUID,SGPIN1));
+  gotValue(NSDEVICEEDIT, SG1PULLUP, Dits.LDev.Setg(devUID,SG1PULLUP));
+  gotValue(NSDEVICEEDIT, SG1ACTLOW, Dits.LDev.Setg(devUID,SG1ACTLOW));
+  gotValue(NSDEVICEEDIT, SGPIN2,    Dits.LDev.Setg(devUID,SGPIN2));
+  gotValue(NSDEVICEEDIT, SG2PULLUP, Dits.LDev.Setg(devUID,SG2PULLUP));
+  gotValue(NSDEVICEEDIT, SG2ACTLOW, Dits.LDev.Setg(devUID,SG2ACTLOW));
+  gotValue(NSDEVICEEDIT, SGMULTNRT, Dits.LDev.Setg(devUID,SGMULTNRT));
+  gotValue(NSDEVICEEDIT, SGROFFSET, Dits.LDev.Setg(devUID,SGROFFSET));
+  gotValue(NSDEVICEEDIT, SGSAMPLES, Dits.LDev.Setg(devUID,SGSAMPLES));
 }
 uint8_t DeviceEdit::Navigate(uint8_t _Button) {
   uint8_t RtnNavKey = OnScreenNavigate(_Button);
@@ -124,18 +130,22 @@ uint8_t DeviceEdit::Navigate(uint8_t _Button) {
     if(SelectedWHandleUID()==WHACCESS)  {
       devAttr = (devAttr & ~DACCESSMSK) | SelectedWValue();
       Dits.UpdateThisNodeDevice(devUID,devAttr);
-      if(devType==DT_ONOFF && devOnOff!=nullptr) devOnOff->devAttr=devAttr;
     }
     if(SelectedWHandleUID()==WHSCALE)   {
       devAttr = (devAttr & ~DSCALEMSK) | SelectedWValue();
       Dits.UpdateThisNodeDevice(devUID,devAttr);
-      if(devType==DT_ONOFF && devOnOff!=nullptr) devOnOff->devAttr=devAttr;
     }
-    if(SelectedWHandleUID()==WHIOPIN)   {
-      if(devType==DT_ONOFF && devOnOff!=nullptr) devOnOff->Pin1(SelectedWValue());
-    }
-    if(SelectedWHandleUID()==WHPINMODE) {
-      if(devType==DT_ONOFF && devOnOff!=nullptr) devOnOff->Pin1Mode(SelectedWValue());
+    //-----------------------Set LDev Setgs
+    switch(SelectedWHandleUID()) {
+      case SGPIN1:    Dits.LDev.Setg(devUID,SGPIN1,   SelectedWValue()); break;
+      case SG1PULLUP: Dits.LDev.Setg(devUID,SG1PULLUP,SelectedWValue()); break;
+      case SG1ACTLOW: Dits.LDev.Setg(devUID,SG1ACTLOW,SelectedWValue()); break;
+      case SGPIN2:    Dits.LDev.Setg(devUID,SGPIN2,   SelectedWValue()); break;
+      case SG2PULLUP: Dits.LDev.Setg(devUID,SG2PULLUP,SelectedWValue()); break;
+      case SG2ACTLOW: Dits.LDev.Setg(devUID,SG2ACTLOW,SelectedWValue()); break;
+      case SGMULTNRT: Dits.LDev.Setg(devUID,SGMULTNRT,SelectedWValue()); break;
+      case SGROFFSET: Dits.LDev.Setg(devUID,SGROFFSET,SelectedWValue()); break;
+      case SGSAMPLES: Dits.LDev.Setg(devUID,SGSAMPLES,SelectedWValue()); break;
     }
   }
   return RtnNavKey;

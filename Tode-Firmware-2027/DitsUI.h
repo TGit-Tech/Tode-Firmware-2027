@@ -23,7 +23,7 @@
 #define TNOSET    0b00000000  // Not settable     0b00xx xxxx
 #define TSET      0b01000000  // Settable         0b01xx xxxx
 #define TSETPD    0b11000000  // Settable, per digit 0b11xx xxxx
-// Defined in SETGS.h through DITImplement through LDevices
+// Defined in Setgs.h through DITImplement through LDevices
 #define BNONE     0xFF    ///< Byte NONE/UNSET
 #define INONE     0xFFFF  ///< Integer NONE/UNSET
 #define SINONE    0x8000  ///< Signed Integer NONE/UNSET

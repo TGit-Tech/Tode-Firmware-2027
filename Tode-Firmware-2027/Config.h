@@ -27,7 +27,7 @@
 /// Prevent usage of (0xF?) packet types as they help signal beginning of packets.
 ///@{
 // 0x[7] Device Types
-#define DT_ONOFF        0x7E    ///< On/Off Switching Device
+#define DT_ONOFFOUT        0x7E    ///< On/Off Switching Device
 #define DT_DIST         0x7A    ///< Distance Sensing Device
 #define DT_STSTP3W      0x79    ///< Start Stop 3-Wire
 #define DT_ANAINPUT     0x78    ///< Analog Device (Pressure, Temperature)

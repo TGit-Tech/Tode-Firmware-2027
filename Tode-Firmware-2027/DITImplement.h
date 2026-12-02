@@ -35,7 +35,7 @@
 ///@brief   A Serial RF-DITS engine carrying LDev* for local device get/set and RNode Values Buffer.
 ///@details Responsibilities:
 ///     - ProcLoop() calls SPort->RxData, LDevProcLoop() & this->ProcessLoop().
-///     - Remote Node Values are stored in RNodeIdx, RdevUID[], RdevVal[] alloc to MAXREMVALS
+///     - Remote Node Values are stored in RNodeValsNodeIdx, RdevUID[], RdevVal[] alloc to MAXREMVALS
 ///     - ProcLoop() returns RDEVLOADED when RNode values buffer has values.
 ///     - Call RdevValReset() after reading buffered RNode values.
 ///     - RNode values are buffer loaded by packet loop.  i.e. It has all values or nothing.
@@ -52,20 +52,20 @@ class DITImplement : public DITSEngine {
     }
     
     LDevices& LDev;
-    uint8_t RNodeIdx = 0; // Remote Device Values Buffer
+    uint8_t RNodeValsNodeIdx = 0; // Remote Device Values Buffer
     uint8_t RdevUID[MAXREMVALS] = {0};
     uint16_t RdevVal[MAXREMVALS] = {0};
-    uint8_t Rdevidx = 0;                // Loop Check for Remote Dev Values
+    uint8_t RNodeValsMaxIdx = 0;        // Loop Check for Remote Dev Values
     uint8_t DitUpdateOnNode = 0;        // Loop Check for DITUpdates
 
     void LoadDevices() {
       DITSEngine::DeviceDIT dev = this->Device();
       while (dev.Next(0)) { 
-        LDev.LoadDevice(dev.DevUID(),dev.DevType(),dev.DevAttr()); 
+        LDev.LoadDevice(dev.DevUID(),dev.DevType()); 
       }
     }
     void setRadioChannel(uint8_t _RadioChannel) {RadioChannel=_RadioChannel;}
-    void RdevValReset() { RNodeIdx=0; for(uint8_t i=0; i<MAXREMVALS; i++){RdevUID[i]=0;RdevVal[i]=0;} }
+    void RdevValReset() { RNodeValsNodeIdx=0; for(uint8_t i=0; i<MAXREMVALS; i++){RdevUID[i]=0;RdevVal[i]=0;} }
 
     uint8_t ProcLoop() {
       while (SPort.available()>0) {                           // Serial Bytes to RF-Dits RxData
@@ -74,7 +74,6 @@ class DITImplement : public DITSEngine {
         this->RxData(Rx_byte);
       }
       this->ProcessLoop();                                     // RF-DITS Process Loop
-      LDev.LDevProcLoop();                                     // LDevProc Loop
       return BNONE;                                            // Might make 'void' as Loop Checks done in upper-level
     }
   protected:
@@ -89,13 +88,13 @@ class DITImplement : public DITSEngine {
     }
     virtual void RxDataDevValue(byte _NodeIdx, byte _DevUID, int value) override {
       // Buffer supplied values of a remote node.
-      // Acceptance is flagged by setting RNodeIdx=0
-      if(Rdevidx>=MAXREMVALS) return;
-      if(RNodeIdx!=_NodeIdx && RNodeIdx!=0) return;
-      RNodeIdx = _NodeIdx;
-      RdevUID[Rdevidx] = _DevUID;
-      RdevVal[Rdevidx] = value;
-      Rdevidx++;
+      // Acceptance is flagged by setting RNodeValsNodeIdx=0
+      if(RNodeValsMaxIdx>=MAXREMVALS) return;
+      if(RNodeValsNodeIdx!=_NodeIdx && RNodeValsNodeIdx!=0) return;
+      RNodeValsNodeIdx = _NodeIdx;
+      RdevUID[RNodeValsMaxIdx] = _DevUID;
+      RdevVal[RNodeValsMaxIdx] = value;
+      RNodeValsMaxIdx++;
     }
     virtual bool TxReady(uint16_t _ToRFAddr) override {
       if(SPort.availableForWrite()<58) return false;

@@ -79,12 +79,16 @@ uint8_t DitsUI::ScreenNavigate(uint8_t _Button) {
     if(RtnNavKey==NAVKEYGET) { 
       switch(OnScreen->SelectedWHandleUID()) {
         case WHTODESETUP: 
-          DBUIINFO(("DitsUI::ScreenNavigate [NSSETUP] NAVKEYLEFT SetupMenu->TodeSetup\n"))
+          DBUIINFO(("DitsUI::ScreenNavigate [NSSETUP] NAVKEYGET SetupMenu->TodeSetup\n"))
           delete OnScreen; OnScreen=nullptr;
           OnScreen = new TodeSetup(GFX,NSTODESETUP,Dits,Ebyte);
           OnScreen->DisplayScreen();
           return NAVKEYNONE;
         case WHSYSTEM: 
+          DBUIINFO(("DitsUI::ScreenNavigate [NSSETUP] NAVKEYGET SetupMenu->SystemMenu\n"))
+          delete OnScreen; OnScreen=nullptr;
+          OnScreen = new SystemMenu(GFX,NSSYSTEM);
+          OnScreen->DisplayScreen();
           return NAVKEYNONE;
       }
     }
@@ -103,17 +107,11 @@ uint8_t DitsUI::ScreenNavigate(uint8_t _Button) {
       return NAVKEYNONE;
     }
   // Setup Menu Sub-Screens LEFT Exit->SetupMenu
-  } else if(OnScreen->NScrIdx == NSTODESETUP || OnScreen->NScrIdx == NSDEVICEEDIT) {  
+  } else if(OnScreen->NScrIdx == NSTODESETUP || OnScreen->NScrIdx == NSDEVICEEDIT || OnScreen->NScrIdx == NSSYSTEM) {  
     if(RtnNavKey==NAVKEYLEFT) {
-      DBUIINFO(("DitsUI::ScreenNavigate [NSTODESETUP||NSADDDEV] NAVKEYLEFT ->SetupMenu\n"))
+      DBUIINFO(("DitsUI::ScreenNavigate [NSTODESETUP||NSADDDEV||NSSYSTEM] NAVKEYLEFT ->SetupMenu\n"))
       delete OnScreen; OnScreen=nullptr;
       OnScreen = new SetupMenu(GFX,NSSETUP,Dits);
-      OnScreen->DisplayScreen();
-      return NAVKEYNONE;
-    }
-    if(RtnNavKey==NAVNEWDEVICE) { // Return to This Node Screen after adding device.
-      delete OnScreen; OnScreen=nullptr;
-      OnScreen = new NodeScreen(GFX,THISNODE,Dits);
       OnScreen->DisplayScreen();
       return NAVKEYNONE;
     }

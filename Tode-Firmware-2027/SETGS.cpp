@@ -1,8 +1,8 @@
 /******************************************************************************************************************/ /**
- * @file    SETGS.cpp
+ * @file    Setgs.cpp
  * @brief   Ref.h
  *********************************************************************************************************************/
-#include "SETGS.h"
+#include "Setgs.h"
 
 // Local Device Settings (SETG) EEPROM allocation.
 // Defaults are: (80)DigMath@3-bytes/ea, (16)Analog@6-bytes/ea, (20)Setpoints@8-bytes/ea = Total 496 bytes.
@@ -11,14 +11,14 @@
 #define ANALOG_LSETGBYTES   6
 #define SETPOINT_LSETGBYTES 8
 
-#define DIGMATH_MAXSETGS    80
-#define ANALOG_MAXSETGS     16
-#define SETPOINT_MAXSETGS   20
+#define DIGMATH_MAXSetgs    80
+#define ANALOG_MAXSetgs     16
+#define SETPOINT_MAXSetgs   20
 
-#define DIGMATH_STARTADDR   3   // 3+496 = 499.  DITS starts at 500. 0 is SecNet
-#define ANALOG_STARTADDR (DIGMATH_STARTADDR + (DIGMATH_MAXSETGS * DIGMATH_LSETGBYTES))
-#define SETPOINT_STARTADDR (ANALOG_STARTADDR + (ANALOG_MAXSETGS * ANALOG_LSETGBYTES))
-#define SETG_ENDADDR (SETPOINT_STARTADDR + (SETPOINT_MAXSETGS * SETPOINT_LSETGBYTES))
+#define DIGMATH_STARTADDR   0
+#define ANALOG_STARTADDR (DIGMATH_STARTADDR + (DIGMATH_MAXSetgs * DIGMATH_LSETGBYTES))
+#define SETPOINT_STARTADDR (ANALOG_STARTADDR + (ANALOG_MAXSetgs * ANALOG_LSETGBYTES))
+#define SETG_ENDADDR (SETPOINT_STARTADDR + (SETPOINT_MAXSetgs * SETPOINT_LSETGBYTES))
 
 #define DIGMATH_IDXADDR(idx)   (DIGMATH_STARTADDR + (idx * DIGMATH_LSETGBYTES))
 #define ANALOG_IDXADDR(idx)    (ANALOG_STARTADDR + (idx * ANALOG_LSETGBYTES))
@@ -35,12 +35,14 @@ void InitRAMMem() {memset(RAMMem, 0xFF, sizeof(RAMMem));}     // Sim Function to
 
 // -------------------------------------------------------------------------------------------------
 // bf 24-bits (3-bytes) per Digital Device. (sonar/serial are 2-pin)
-//(0) 8-bits  0-254  devUID
-//(1) 2-bits  0-3   Pin1 PinMode
-//(2) 6-bits  0-63  Pin1
-//(3) 2-bits  0-3   Pin2 PinMode (or Pin1 Active)
+//(0) 8-bits  0-254 devUID
+//(1) 6-bits  0-63  Pin1
+//(2) 1-bits  0-1   Pin1 Pull-High
+//(3) 1-bits  0-1   Pin1 ActLow
 //(4) 6-bits  0-63  Pin2
-SETGSDigital::SETGSDigital(byte devUID) : args{8,2,6,2,6}, bf(args,5) {
+//(5) 1-bits  0-1   Pin2 Pull-High
+//(6) 1-bits  0-1   Pin2 ActLow
+SetgsDigital::SetgsDigital(byte devUID) : args{8,6,1,1,6,1,1}, bf(args,7) {
   for (int adr=DIGMATH_STARTADDR; adr<ANALOG_STARTADDR ; adr=adr+DIGMATH_LSETGBYTES) { 
     byte rbyte = PMEMREAD(adr);
     if (empty==INONE && rbyte==BNONE) { empty = adr; }  // Store first 'empty' address.
@@ -49,24 +51,29 @@ SETGSDigital::SETGSDigital(byte devUID) : args{8,2,6,2,6}, bf(args,5) {
   if (devAddr==INONE && empty!=INONE) { devAddr=empty; PMEMWRITE(devAddr,devUID); }
   if (devAddr==INONE) { Serial.println("No DigMath Storage left."); return; }
   for (int i=0; i<bf.totalBytes(); i++) { bf.buff[i] = PMEMREAD(devAddr+i); } // Load the Bytes
-  Serial.print("devAddr: ");Serial.println(devAddr);    // Print devUID's found address.
+  //Serial.print("devAddr: ");Serial.println(devAddr);    // Print devUID's found address.
 }
-void SETGSDigital::Delete() { bf.setValue(0,BNONE); }
-void SETGSDigital::Pin1Mode(byte _PinMode) { bf.setValue(1,_PinMode); }
-byte SETGSDigital::Pin1Mode() { return bf.getValue(1); }
-void SETGSDigital::Pin1(byte _PinNo) {bf.setValue(2, _PinNo);}
-byte SETGSDigital::Pin1() {return bf.getValue(2);}
-void SETGSDigital::Pin2Mode(byte _PinMode) {bf.setValue(3, _PinMode);}
-byte SETGSDigital::Pin2Mode() {return bf.getValue(3);}
-void SETGSDigital::Pin2(byte _PinNo) {bf.setValue(4, _PinNo);}
-byte SETGSDigital::Pin2() {return bf.getValue(4);}
+void SetgsDigital::Delete() { bf.setValue(0,BNONE); }
+void SetgsDigital::Pin1(byte _PinNo) {bf.setValue(1, _PinNo); }
+byte SetgsDigital::Pin1() {return bf.getValue(1);}
+void SetgsDigital::Pin1PullUp(bool _PullUp) { bf.setValue(2,_PullUp ? 1 : 0); }
+bool SetgsDigital::Pin1PullUp() { return bf.getValue(2)!=0; }
+void SetgsDigital::Pin1ActLow(bool _ActLow) { bf.setValue(3,_ActLow ? 1 : 0); }
+bool SetgsDigital::Pin1ActLow() { return bf.getValue(3)!=0; }
+void SetgsDigital::Pin2(byte _PinNo) {bf.setValue(4, _PinNo); }
+byte SetgsDigital::Pin2() {return bf.getValue(4);}
+void SetgsDigital::Pin2PullUp(bool _PullUp) { bf.setValue(5,_PullUp ? 1 : 0); }
+bool SetgsDigital::Pin2PullUp() { return bf.getValue(5)!=0; }
+void SetgsDigital::Pin2ActLow(bool _ActLow) { bf.setValue(6,_ActLow ? 1 : 0); }
+bool SetgsDigital::Pin2ActLow() { return bf.getValue(6)!=0; }
+
 // -------------------------------------------------------------------------------------------------
 // bf 24-bits (3-bytes) per Math Device.
 //(0) 8-bits  0-254   devUID
 //(1) 6-bits  0-63    Input devUID1
 //(2) 4-bits          Math Operator (+,-,*,/,AVE)
 //(3) 6-bits  0-63    Input devUID2
-SETGSMath::SETGSMath(byte devUID) : args{8,6,4,6}, bf(args,4) {
+SetgsMath::SetgsMath(byte devUID) : args{8,6,4,6}, bf(args,4) {
   for (int adr=DIGMATH_STARTADDR; adr<ANALOG_STARTADDR ; adr=adr+DIGMATH_LSETGBYTES) { 
     byte rbyte = PMEMREAD(adr);
     if (empty==INONE && rbyte==BNONE) { empty = adr; }
@@ -75,24 +82,24 @@ SETGSMath::SETGSMath(byte devUID) : args{8,6,4,6}, bf(args,4) {
   if (devAddr==INONE && empty!=INONE) { devAddr=empty; PMEMWRITE(devAddr,devUID); }
   if (devAddr==INONE) { Serial.println("No DigMath Storage left."); return; }
   for (int i=0; i<bf.totalBytes(); i++) { bf.buff[i] = PMEMREAD(devAddr+i); } // Load the Bytes
-  Serial.print("devAddr: ");Serial.println(devAddr);
+  //Serial.print("devAddr: ");Serial.println(devAddr);
 }
-void SETGSMath::Delete() { bf.setValue(0,BNONE); }
-void SETGSMath::in1DevUID(byte _devUID) { bf.setValue(1,_devUID);}
-byte SETGSMath::in1DevUID() { return bf.getValue(1); }
-void SETGSMath::Operator(byte _Oper) { bf.setValue(2,_Oper); }
-byte SETGSMath::Operator() { return bf.getValue(2); }
-void SETGSMath::in2DevUID(byte _devUID) { bf.setValue(3,_devUID); }
-byte SETGSMath::in2DevUID() { return bf.getValue(3); }
+void SetgsMath::Delete() { bf.setValue(0,BNONE); }
+void SetgsMath::in1DevUID(byte _devUID) { bf.setValue(1,_devUID); }
+byte SetgsMath::in1DevUID() { return bf.getValue(1); }
+void SetgsMath::Operator(byte _Oper) { bf.setValue(2,_Oper); }
+byte SetgsMath::Operator() { return bf.getValue(2); }
+void SetgsMath::in2DevUID(byte _devUID) { bf.setValue(3,_devUID); }
+byte SetgsMath::in2DevUID() { return bf.getValue(3); }
 // -------------------------------------------------------------------------------------------------
 // bf   44-bits (6-bytes); per Analog Device.
 // (0)  8-bits    devUID
-// (1)  16-bits   +-32K Signed Integer (Multiplier/const-1000).
-// (2)  5-bits    0-31  Pin ID
-// (3)  11-bits   +-1024  Raw-Read Offset
-// (4)  2-bit     0-3   Pin Mode
-// (5)  2-bit     Samples (1,4,8,16)
-SETGSAnalog::SETGSAnalog(byte devUID) : args{8,-16,5,-11,2,2}, bf(args,6) {
+// (1)  16-bits   +-32,767  Signed Integer (Multiplier/const-1000).
+// (2)  5-bits    0-31      Pin ID
+// (3)  11-bits   +-1023    Raw-Read Offset
+// (4)  1-bit     0-1       PullUp
+// (5)  3-bit     0-7       Samples (0, 4, 8, 12, 16, 20, 24, 28) per 250ms@28 = 7sec window.
+SetgsAnalog::SetgsAnalog(byte devUID) : args{8,-16,5,-11,1,3}, bf(args,6) {
   for (int adr=ANALOG_STARTADDR; adr<SETPOINT_STARTADDR ; adr=adr+ANALOG_LSETGBYTES) { 
     byte rbyte = PMEMREAD(adr);
     if (empty==INONE && rbyte==BNONE) { empty = adr; }
@@ -101,19 +108,19 @@ SETGSAnalog::SETGSAnalog(byte devUID) : args{8,-16,5,-11,2,2}, bf(args,6) {
   if (devAddr==INONE && empty!=INONE) { devAddr=empty; PMEMWRITE(devAddr,devUID); }
   if (devAddr==INONE) { Serial.println("No DigMath Storage left."); return; }
   for (int i=0; i<bf.totalBytes(); i++) { bf.buff[i] = PMEMREAD(devAddr+i); } // Load the Bytes
-  Serial.print("devAddr: ");Serial.println(devAddr);
+  //Serial.print("devAddr: ");Serial.println(devAddr);
 }
-void SETGSAnalog::Delete() {bf.setValue(0, BNONE);}
-void SETGSAnalog::MultNumerator(int _MultNumer) { bf.setValue(1, _MultNumer); }
-int SETGSAnalog::MultNumerator() { return bf.getValue(1); }
-void SETGSAnalog::Pin(byte _Pin) { bf.setValue(2, _Pin); }
-byte SETGSAnalog::Pin() { return bf.getValue(2); }
-void SETGSAnalog::RawOffset(int _ROffset) { bf.setValue(3, _ROffset); }
-int SETGSAnalog::RawOffset() { return bf.getValue(3); }
-void SETGSAnalog::PinMode(byte _PinMode) { bf.setValue(4, _PinMode); }
-byte SETGSAnalog::PinMode() { return bf.getValue(4); }
-void SETGSAnalog::Samples(byte _Samples) { bf.setValue(5, _Samples); }
-byte SETGSAnalog::Samples() { return bf.getValue(5); }
+void SetgsAnalog::Delete() {bf.setValue(0, BNONE);}
+void SetgsAnalog::MultNumerator(int _MultNumer) { bf.setValue(1, _MultNumer); }
+int SetgsAnalog::MultNumerator() { return bf.getValue(1); }
+void SetgsAnalog::Pin(byte _Pin) { bf.setValue(2, _Pin); }
+byte SetgsAnalog::Pin() { return bf.getValue(2); }
+void SetgsAnalog::RawOffset(int _ROffset) { bf.setValue(3, _ROffset); }
+int SetgsAnalog::RawOffset() { return bf.getValue(3); }
+void SetgsAnalog::PullUp(bool _PullUp) { bf.setValue(4, _PullUp); }
+bool SetgsAnalog::PullUp() { return bf.getValue(4); }
+void SetgsAnalog::Samples(byte _Samples) { bf.setValue(5, _Samples); }
+byte SetgsAnalog::Samples() { return bf.getValue(5); }
 // -------------------------------------------------------------------------------------------------
 // bf 61-bits (8-bytes) per Setpoint Device.
 // (0)8-bits    0-255   devUID
@@ -126,7 +133,7 @@ byte SETGSAnalog::Samples() { return bf.getValue(5); }
 // (7)6-bits    0-63    Output devUID
 // (8)3-bits    0-7     Below Setpoint do (On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
 // (9)3-bits    0-7     Above Setpoint do (On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
-SETGSSetpoint::SETGSSetpoint(byte devUID) : args{8,6,-11,-11,5,1,6,6,3,3}, bf(args,10) {
+SetgsSetpoint::SetgsSetpoint(byte devUID) : args{8,6,-11,-11,5,1,6,6,3,3}, bf(args,10) {
   for (int adr=SETPOINT_STARTADDR; adr<SETG_ENDADDR ; adr=adr+SETPOINT_LSETGBYTES) { 
     byte rbyte = PMEMREAD(adr);
     if (empty==INONE && rbyte==BNONE) { empty = adr; }
@@ -135,29 +142,29 @@ SETGSSetpoint::SETGSSetpoint(byte devUID) : args{8,6,-11,-11,5,1,6,6,3,3}, bf(ar
   if (devAddr==INONE && empty!=INONE) { devAddr=empty; PMEMWRITE(devAddr,devUID); }
   if (devAddr==INONE) { Serial.println("No DigMath Storage left."); return; }
   for (int i=0; i<bf.totalBytes(); i++) { bf.buff[i] = PMEMREAD(devAddr+i); } // Load the Bytes
-  Serial.print("devAddr: ");Serial.println(devAddr);
+  //Serial.print("devAddr: ");Serial.println(devAddr);
 }
-void SETGSSetpoint::Delete() { bf.setValue(0, BNONE);}
-void SETGSSetpoint::inDevUID(byte _devUID) { bf.setValue(1,_devUID); }
-byte SETGSSetpoint::inDevUID() { return bf.getValue(1); }
-void SETGSSetpoint::Setpoint(int _setPoint) { bf.setValue(2, _setPoint); }
-int SETGSSetpoint::Setpoint() { return bf.getValue(2); }
-void SETGSSetpoint::inTolerance(int _inTol) { bf.setValue(3,_inTol); }
-int SETGSSetpoint::inTolerance() { return bf.getValue(3); }
-void SETGSSetpoint::TimeFrameTol(byte _eTimeFT) { bf.setValue(4,_eTimeFT); }
-byte SETGSSetpoint::TimeFrameTol() { return bf.getValue(4); }
-void SETGSSetpoint::IsAuto(bool _IsAuto) { bf.setValue(5,_IsAuto?1:0); }
-bool SETGSSetpoint::IsAuto() { return bf.getValue(5) != 0; }
-void SETGSSetpoint::outNodeIdx(byte _NodeIdx) { bf.setValue(6,_NodeIdx); }
-byte SETGSSetpoint::outNodeIdx() { return bf.getValue(6); }
-void SETGSSetpoint::outDevUID(byte _devUID) { bf.setValue(7,_devUID); }
-byte SETGSSetpoint::outDevUID() { return bf.getValue(7); }
-void SETGSSetpoint::BelowSetDo(byte _belowDo) { bf.setValue(8,_belowDo); }
-byte SETGSSetpoint::BelowSetDo() { return bf.getValue(8); }
-void SETGSSetpoint::AboveSetDo(byte _aboveDo) { bf.setValue(9,_aboveDo); }
-byte SETGSSetpoint::AboveSetDo() { return bf.getValue(9); }
+void SetgsSetpoint::Delete() { bf.setValue(0, BNONE);}
+void SetgsSetpoint::inDevUID(byte _devUID) { bf.setValue(1,_devUID); }
+byte SetgsSetpoint::inDevUID() { return bf.getValue(1); }
+void SetgsSetpoint::Setpoint(int _setPoint) { bf.setValue(2, _setPoint); }
+int SetgsSetpoint::Setpoint() { return bf.getValue(2); }
+void SetgsSetpoint::inTolerance(int _inTol) { bf.setValue(3,_inTol); }
+int SetgsSetpoint::inTolerance() { return bf.getValue(3); }
+void SetgsSetpoint::TimeFrameTol(byte _eTimeFT) { bf.setValue(4,_eTimeFT); }
+byte SetgsSetpoint::TimeFrameTol() { return bf.getValue(4); }
+void SetgsSetpoint::IsAuto(bool _IsAuto) { bf.setValue(5,_IsAuto?1:0); }
+bool SetgsSetpoint::IsAuto() { return bf.getValue(5) != 0; }
+void SetgsSetpoint::outNodeIdx(byte _NodeIdx) { bf.setValue(6,_NodeIdx); }
+byte SetgsSetpoint::outNodeIdx() { return bf.getValue(6); }
+void SetgsSetpoint::outDevUID(byte _devUID) { bf.setValue(7,_devUID); }
+byte SetgsSetpoint::outDevUID() { return bf.getValue(7); }
+void SetgsSetpoint::BelowSetDo(byte _belowDo) { bf.setValue(8,_belowDo); }
+byte SetgsSetpoint::BelowSetDo() { return bf.getValue(8); }
+void SetgsSetpoint::AboveSetDo(byte _aboveDo) { bf.setValue(9,_aboveDo); }
+byte SetgsSetpoint::AboveSetDo() { return bf.getValue(9); }
 
-uint32_t SETGSSetpoint::TimeFrameTolMS() {
+uint32_t SetgsSetpoint::TimeFrameTolMS() {
   if (devAddr==INONE) return 0xFFFFFFFF;
   byte enumNo = bf.getValue(4);;
   static const uint16_t TimeframeTolerance[32] PROGMEM = {
@@ -172,7 +179,7 @@ uint32_t SETGSSetpoint::TimeFrameTolMS() {
   return uint32_t(pgm_read_word(&TimeframeTolerance[enumNo])) * 2000;
 }
 
-const char* SETGSSetpoint::TimeFrameTolStr() {
+const char* SetgsSetpoint::TimeFrameTolStr() {
   switch(bf.getValue(4)) {
     case 0: return "24h";   case 1: return "21h";   case 2: return "18h";   case 3: return "15h";   case 4: return "12h";
     case 5: return "10h30"; case 6: return "9h";    case 7: return "7h30";  case 8: return "6h";    case 9: return "5h15";

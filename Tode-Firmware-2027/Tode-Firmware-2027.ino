@@ -7,8 +7,8 @@
 #include <TGTEbyte.h>
 
 #define RFSERIAL Serial3      // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-#define RELAYNODE           // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
-
+//#define RELAYNODE             // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+#define DEVLOOPPERSEC 4       // Determines readings/compare per second on devices. Dig exc.sonar is instant.
 //UI
 Adafruit_ST7735 oDSP(/*cs*/6,/*dc*/7,/*rst*/5); //TFT(cs, dc(rs)(cd), rst)
 KeyPad* ButtonCapture = nullptr;
@@ -18,6 +18,7 @@ DITImplement DITS(RFSERIAL, LDevs);  // RF-DITS Engine Implementation
 TGTEbyte oEbyte(RFSERIAL,/*M0*/9,/*M1*/8,/*AUX*/50);
 
 DitsUI dUI(oDSP,DITS,oEbyte);
+uint32_t msLastDevLoop = 0;
 uint32_t msTimer = 0;
 int iTestStep = 0;
 uint8_t NavKey = 0;
@@ -80,25 +81,35 @@ void setup() {
     DITS.UpdateThisNodeName("Relays");  // Make sure this node has a readable name.
     //DITS.UpdateThisNodeRFAddr(0x0001);  // Make sure DITS has the correct RF Address on record. DON'T USE WITH RADIO
     // Add some local devices to DITS
-    R1devUID = DITS.AddThisNodeDevice(DT_ONOFF, DRW, "Relay1");
-    DBSAINFO((R1devUID),("DITS.AddThisNodeDevice(DT_ONOFF, DRW, Relay1)=(devUID)\n"))
-    R2devUID = DITS.AddThisNodeDevice(DT_ONOFF, DRW, "Relay2");
-    DBSAINFO((R2devUID),("DITS.AddThisNodeDevice(DT_ONOFF, DRW, Relay2)=(devUID)\n"))
-    R3devUID = DITS.AddThisNodeDevice(DT_ONOFF, DRW, "Relay3");
-    DBSAINFO((R3devUID),("DITS.AddThisNodeDevice(DT_ONOFF, DRW, Relay3)=(devUID)\n"))
-    R4devUID = DITS.AddThisNodeDevice(DT_ONOFF, DRW, "Relay4");
-    DBSAINFO((R4devUID),("DITS.AddThisNodeDevice(DT_ONOFF, DRW, Relay4)=(devUID)\n"))
+    R1devUID = DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, "Relay1");
+    DBSAINFO((R1devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay1)=(devUID)\n"))
+    R2devUID = DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, "Relay2");
+    DBSAINFO((R2devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay2)=(devUID)\n"))
+    R3devUID = DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, "Relay3");
+    DBSAINFO((R3devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay3)=(devUID)\n"))
+    R4devUID = DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, "Relay4");
+    DBSAINFO((R4devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay4)=(devUID)\n"))
   
     // Assign local device settings
-    //NewOnOffDevice(uint8_t _devUID, uint8_t Pin, uint8_t _pnMode)
-    OnOff* R1 = LDevs.OnOffDevice(R1devUID, true, DRW);
-    R1->Pin1(20); R1->Pin1Mode(ACTIVELOWON);
-    OnOff* R2 = LDevs.OnOffDevice(R2devUID, true, DRW);
-    R2->Pin1(21); R2->Pin1Mode(ACTIVELOWON);
-    OnOff* R3 = LDevs.OnOffDevice(R3devUID, true, DRW);
-    R3->Pin1(22); R3->Pin1Mode(ACTIVELOWON);
-    OnOff* R4 = LDevs.OnOffDevice(R4devUID, true, DRW);
-    R4->Pin1(23); R4->Pin1Mode(ACTIVELOWON);
+    LDevs.LoadDevice(R1devUID, DT_ONOFFOUT);
+    LDevs.Setg(R1devUID, SGPIN1, 20);
+    LDevs.Setg(R1devUID, SG1PULLUP, false);
+    LDevs.Setg(R1devUID, SG1ACTLOW, true);
+    
+    LDevs.LoadDevice(R2devUID, DT_ONOFFOUT);
+    LDevs.Setg(R2devUID, SGPIN1, 21);
+    LDevs.Setg(R2devUID, SG1PULLUP, false);
+    LDevs.Setg(R2devUID, SG1ACTLOW, true);
+    
+    LDevs.LoadDevice(R3devUID, DT_ONOFFOUT);
+    LDevs.Setg(R3devUID, SGPIN1, 22);
+    LDevs.Setg(R3devUID, SG1PULLUP, false);
+    LDevs.Setg(R3devUID, SG1ACTLOW, true);
+
+    LDevs.LoadDevice(R4devUID, DT_ONOFFOUT);
+    LDevs.Setg(R4devUID, SGPIN1, 23);
+    LDevs.Setg(R4devUID, SG1PULLUP, false);
+    LDevs.Setg(R4devUID, SG1ACTLOW, true);
 
   #else
     DITS.UpdateThisNodeName("Handheld");
@@ -116,18 +127,35 @@ void setup() {
 
 void loop() {
   uint8_t RtnProcLoop = DITS.ProcLoop();
-  if(DITS.Rdevidx!=0) { /*Send Remote Values to UI*/ }
+  if(DITS.RNodeValsMaxIdx!=0) { /*Send Received Remote Values to UI*/ 
+    uint16_t OnScreenIdx = dUI.OnScreen->NScrIdx;
+    if(OnScreenIdx==DITS.RNodeValsNodeIdx) {
+      for(int i=0; i<DITS.RNodeValsMaxIdx; i++) {
+        dUI.gotValue(OnScreenIdx, DITS.RdevUID[i], DITS.RdevVal[i]);
+      }
+    }
+    DITS.RdevValReset();
+  }
   if(DITS.DitUpdateOnNode!=0) { 
-    DBSINFO(("loop() DITS.DitUpdateOnNode!=0"))
+    DBSAINFO((DITS.DitUpdateOnNode),("loop() DITS.DitUpdateOnNode!=0 <DitUpdateOnNode>\n"))
     dUI.DitUpdate(DITS.DitUpdateOnNode); 
   }
 
-  if(dUI.OnScreen!=nullptr) {
-    if(dUI.OnScreen->NScrIdx==THISNODE) {
-      // Load Local Device Values on Every Loop
-      DITSEngine::DeviceDIT dev = DITS.Device();
-      while (dev.Next(0)) {
-        dUI.gotValue( 0, dev.DevUID(),  LDevs.Value(dev.DevUID()) );
+  //---------------------------------------------------------------------------
+  // Local Device Looping / Updates
+  //---------------------------------------------------------------------------
+  uint32_t msNow = millis();
+  if(msNow - msLastDevLoop >= (1000 / DEVLOOPPERSEC)) {
+    msLastDevLoop = msNow;
+    if(dUI.OnScreen->NScrIdx <= NSNODEMAX) {
+      // Only Call Dev Loop outside Setup Screens
+      // Otherwise pinModes get set before pins are assigned.
+      LDevs.LDevProcLoop();
+    }
+    if(dUI.OnScreen!=nullptr) {   // Load Local Device Values on Every Loop
+      if(dUI.OnScreen->NScrIdx==THISNODE) {
+        DITSEngine::DeviceDIT dev = DITS.Device();
+        while (dev.Next(0)) { dUI.gotValue( 0, dev.DevUID(),  LDevs.Value(dev.DevUID()) ); }
       }
     }
   }
@@ -138,11 +166,6 @@ void loop() {
   if(yButton!=NAVKEYNONE) { 
     NavKey = dUI.ScreenNavigate(yButton);
   
-    if(NavKey==NAVNEWDEVICE) {
-      //DITS.AddThisNodeDevice()
-      //DITS.AddDevice(dUI.AdddevUID, dUI.Add_devType);
-      //dUI.AdddevUID = BNONE; dUI.Add_devType = BNONE;
-    }
     if(NavKey==NAVSETVAL) {
       uint16_t ScrIdx = dUI.OnScreen->NScrIdx;
       uint16_t WHdevUID = dUI.OnScreen->SelectedWHandleUID();

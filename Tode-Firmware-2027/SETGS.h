@@ -1,13 +1,12 @@
-///@file    SETGS.h
+///@file    Setgs.h
 ///@brief   Device Local Settings in Persistant Memory class.
 #pragma once
-
 #include <Arduino.h>
 #if __has_include("Config.h")
     #include "Config.h"
 #endif
 #include <TGTDB.h>
-#include <BitFields.h>
+#include "BitFields.h"
 
 #define BNONE     0xFF    ///< Byte NONE/UNSET
 #define INONE     0xFFFF  ///< Integer NONE/UNSET
@@ -16,29 +15,50 @@
 //Setpoint 'Enum Timeframe' Multiply all by 2,000 for ms.
 void InitRAMMem();
 
-/// @class SETGSDigital
+// General Settings IDs for unified device-pool configuration.
+// Lower-Byte reserved for WHandling of dynamic UI-devUID loading.
+// Implemented in LDeviceI local device drivers.
+constexpr uint16_t SGPIN1        = 0xD000;
+constexpr uint16_t SG1PULLUP     = 0xD100;
+constexpr uint16_t SG1ACTLOW     = 0xD200;
+constexpr uint16_t SGPIN2        = 0xD300;
+constexpr uint16_t SG2PULLUP     = 0xD400;
+constexpr uint16_t SG2ACTLOW     = 0xD500;
+
+constexpr uint16_t SGMULTNRT     = 0xD600;
+constexpr uint16_t SGROFFSET     = 0xD700;
+constexpr uint16_t SGSAMPLES     = 0xD800;
+
+constexpr uint16_t SGSETPNT      = 0xD900;
+constexpr uint16_t SGINDEV1UID   = 0xDA00;
+constexpr uint16_t SGINDEV2UID   = 0xDB00;
+constexpr uint16_t SGOPERATOR    = 0xDC00;
+constexpr uint16_t SGINTOLR      = 0xDD00;
+constexpr uint16_t SGOUTDEVUID   = 0xDE00;
+constexpr uint16_t SGTFTOLR      = 0xDF00;
+constexpr uint16_t SGBELOWSETDO  = 0xE100;
+constexpr uint16_t SGABOVESETDO  = 0xE200;
+constexpr uint16_t SGOUTNODEIDX  = 0xE300;
+constexpr uint16_t SGISAUTO      = 0xE400;
+
+constexpr uint8_t ACTHIGH =0;
+constexpr uint8_t ACTLOW  =1;
+
+/// @class SetgsDigital
 /// @brief Digital Device Storage / Settings (SETG) in PMEM
-class SETGSDigital {
+class SetgsDigital {
   private:
-    int args[5];
+    int args[7];
     BitField bf;
     int devAddr = INONE;
     int empty = INONE;
   public:
     /// @brief Scans the PMEM for existing devUID or finds a spot.
     /// @param devUID The device UID (0-254)
-    SETGSDigital(byte devUID);
+    SetgsDigital(byte devUID);
 
     /// @brief Mark Deleted
     void Delete();
-
-    /// @brief Set Pin1 mode.
-    /// @param _PinMode Pin mode (0-3)
-    void SETGSDigital::Pin1Mode(byte _PinMode);
-
-    /// @brief Get Pin1 mode.
-    /// @return byte Pin1 mode (0-3)
-    byte Pin1Mode();
 
     /// @brief Set Pin1 number.
     /// @param _PinNo Pin number (0-63)
@@ -48,26 +68,50 @@ class SETGSDigital {
     /// @return byte Pin1 number (0-63)
     byte Pin1();
 
-    /// @brief Set Pin2 mode.
-    /// @param _PinMode Pin mode (0-3)
-    void Pin2Mode(byte _PinMode);
+    /// @brief Set Pin1 Pull-Up.
+    /// @param _PullUp INPUT_PULLUP
+    void SetgsDigital::Pin1PullUp(bool _PullUp);
 
-    /// @brief Get Pin2 mode.
-    /// @return byte Pin2 mode (0-3)
-    byte Pin2Mode();
+    /// @brief Get Pin1 Pull-Up.
+    /// @return bool Pin1 Pull-Up
+    bool Pin1PullUp();
 
-    /// @brief Set Pin2 number.
-    /// @param _PinNo Pin number (0-63)
+    /// @brief Set Pin1 ActLow.
+    /// @param _ActLow Active Low true/false.
+    void SetgsDigital::Pin1ActLow(bool _ActLow);
+
+    /// @brief Get Pin1 ActLow.
+    /// @return bool Active Low true/false.
+    bool Pin1ActLow();
+
+     /// @brief Set Pin2 number.
+    /// @param _PinNo Pin2 number (0-63)
     void Pin2(byte _PinNo);
 
     /// @brief Get Pin2 number.
     /// @return byte Pin2 number (0-63)
     byte Pin2();
+
+    /// @brief Set Pin2 Pull-Up.
+    /// @param _PullUp INPUT_PULLUP
+    void SetgsDigital::Pin2PullUp(bool _PullUp);
+
+    /// @brief Get Pin1 Pull-Up.
+    /// @return bool Pin1 Pull-Up
+    bool Pin2PullUp();
+
+    /// @brief Set Pin2 ActLow.
+    /// @param _ActLow Active Low true/false.
+    void SetgsDigital::Pin2ActLow(bool _ActLow);
+
+    /// @brief Get Pin1 ActLow.
+    /// @return bool Active Low true/false.
+    bool Pin2ActLow();
 };
 
-/// @class SETGSMath
+/// @class SetgsMath
 /// @brief Math Device Storage / Settings (SETG)
-class SETGSMath {
+class SetgsMath {
   private:
     int args[4];
     BitField bf;
@@ -77,7 +121,7 @@ class SETGSMath {
   public:
     /// @brief Scans for existing devUID or finds a spot.
     /// @param devUID The device UID (0-254)
-    SETGSMath(byte devUID);
+    SetgsMath(byte devUID);
 
     /// @brief Mark Deleted
     void Delete();
@@ -107,9 +151,9 @@ class SETGSMath {
     byte in2DevUID();
 };
 
-/// @class SETGSAnalog
+/// @class SetgsAnalog
 /// @brief Analog Device Storage / Settings (SETG)
-class SETGSAnalog {
+class SetgsAnalog {
   private: 
     int args[6];
     BitField bf; int devAddr = INONE; int empty = INONE;
@@ -117,7 +161,7 @@ class SETGSAnalog {
   public:
     /// @brief Scans for existing devUID or finds a spot.
     /// @param devUID The device UID (0-254)
-    SETGSAnalog(byte devUID);
+    SetgsAnalog(byte devUID);
 
     /// @brief Mark Deleted
     void Delete();
@@ -146,27 +190,27 @@ class SETGSAnalog {
     /// @return int Offset value (-1024 to 1024)
     int RawOffset();
 
-    /// @brief Set the Pin mode.
-    /// @param _PinMode Pin mode (0-3, Input/Pull-up/Output/Disabled)
-    void PinMode(byte _PinMode);
+    /// @brief Set Input_PullUp.
+    /// @param _PullUp bool Input_PullUp
+    void PullUp(bool _PullUp);
 
-    /// @brief Get the Pin mode.
-    /// @return byte Pin mode (0-3)
-    byte PinMode();
+    /// @brief Get Input_PullUp.
+    /// @return bool Input_PullUp
+    bool PullUp();
 
     /// @brief Set the number of samples.
-    /// @param _Samples Samples count (1,4,8,16)
+    /// @param _Samples Samples count (0-7)val*4
     void Samples(byte _Samples);
 
     /// @brief Get the number of samples.
-    /// @return byte Samples count (1,4,8,16)
+    /// @return byte Samples count (0-7)val*4
     byte Samples(); 
 };
 
 // Output Node; Need sentianl for All Nodes in Registry + Alarm const devUID
-/// @class SETGSSetpoint
+/// @class SetgsSetpoint
 /// @brief Setpoint Device Storage / Settings (SETG)
-class SETGSSetpoint {
+class SetgsSetpoint {
   private: 
     int args[10];
     BitField bf; int devAddr= INONE;  int empty= INONE;
@@ -174,7 +218,7 @@ class SETGSSetpoint {
   public:
     /// @brief Scans for existing devUID or finds a spot.
     /// @param devUID The device UID (0-254)
-    SETGSSetpoint(byte devUID);
+    SetgsSetpoint(byte devUID);
 
     /// @brief Mark Deleted
     void Delete();

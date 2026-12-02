@@ -4,9 +4,12 @@
 #include "DITImplement.h"
 #include <TGTEbyte.h>
 
+#define TODEFW F("0.0.1")
+#define DITSVER F("0.0.1")
+
 #define THISNODE  0x0000
-#define NAVGETVALS    0xCC
-#define NAVGETSETVAL  0xCB    // Only Used to verify a SETVAL
+//#define NAVGETVALS    0xCC
+//#define NAVGETSETVAL  0xCB    // Only Used to verify a SETVAL
 
 #define WHTITLE       0x0A00
 // Setup Screen Widget Handles
@@ -54,4 +57,17 @@ private:
   TGTEbyte& Ebyte;
   char* tmpDITName; // General use array for DIT get Names
   void getValues(bool SelOnly = false);
+};
+//-------------------------------------------------------------------------------------------------
+class SystemMenu : public TGTScreen {
+public:
+  SystemMenu(Adafruit_GFX& _GFX, uint16_t _NScrIdx)
+  : TGTScreen(_GFX,_NScrIdx) 
+  {}
+
+  void DisplayScreen();
+  uint8_t Navigate(uint8_t _Button) override;
+  
+private:
+
 };

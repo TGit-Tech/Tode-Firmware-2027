@@ -11,7 +11,7 @@ void NodeScreen::DisplayScreen() {
     dev.DGetName(tmpDITName);
     NewWChLabel(0,TFT_COL_X(0), TFT_ROW_Y(row),Dits.DITNameChar,tmpDITName); // Label
     switch(dev.DevType()) {
-      case DT_ONOFF:
+      case DT_ONOFFOUT:
       case DT_STSTP3W:
         NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), true, dev.DevUID());
         AddEnum(dev.DevUID(),0,F("OFF"));

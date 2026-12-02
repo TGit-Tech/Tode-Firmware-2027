@@ -1,16 +1,13 @@
 #include "UITodeSetup.h"
 
 // Widget Handled within Screen so keep WH defines local/hidden.
-// Node Edit Widget Handles
+// Tode Edit Widget Handles
 #define WHNODENAME      0xDA02    // D for Widget
 #define WHSECNET        0xDA03
 #define WHRADIOID       0xDA04
 #define WHNETID         0xDA05
 #define WHRFADDR        0xDA06
 #define WHRFFREQ        0xDA07
-
-// AddDevice Widget Handlers WH
-
 
 // SetupMenu, Most do Screen Change except Add Remote Node WH
 #define WHADDRNODE    0xDB07
@@ -33,27 +30,37 @@ void SetupMenu::DisplayScreen() {
   NewWFLabel  (7,TFT_COL_X(0),  TFT_ROW_Y(6), F("Tode Setup"),    WHTODESETUP);
   NewWFLabel  (8,TFT_COL_X(0),  TFT_ROW_Y(7), F("System"),        WHSYSTEM);
   
-  AddEnum(WHADDDEV,DT_ONOFF,F("OnOff"));
+  AddEnum(WHADDDEV,DT_ONOFFOUT,F("OnOffOut"));
+  gotValue(NSSETUP,WHADDDEV,DT_ONOFFOUT); // 1st Enum First.
+  AddEnum(WHADDDEV,DT_ONOFFIN,F("OnOffIn"));
   AddEnum(WHADDDEV,DT_DIST,F("Distance"));
   AddEnum(WHADDDEV,DT_STSTP3W,F("StartStop3W"));
   AddEnum(WHADDDEV,DT_ANAINPUT,F("AnalogIn"));
   AddEnum(WHADDDEV,DT_ANAOUTPUT,F("AnalogOut"));
   AddEnum(WHADDDEV,DT_DLSETPOINT,F("DLSetPoint"));
   AddEnum(WHADDDEV,DT_DLMATH,F("DLMath"));
-
+  
+  bool FirstEnum=false;
   DITSEngine::NodeDIT node = Dits.Node();
   while(node.Next()) {
     if(node.NodeIdx()==0) continue;
     node.NGetName(tmpDITName);
     AddEnum(WHDELRNODE, node.NodeIdx(),tmpDITName);
+    if(!FirstEnum) { gotValue(NSSETUP,WHDELRNODE,node.NodeIdx()); FirstEnum=true; }
     DBUIAAINFO((node.NodeIdx()),(tmpDITName),("SetupMenu::DisplayScreen AddEnum(WHDELRNODE, (NodeIdx),(tmpDITName))"))
   }
 
+  FirstEnum=false;
   DITSEngine::DeviceDIT dev = Dits.Device();
   while (dev.Next(THISNODE)) {
     dev.DGetName(tmpDITName);
     AddEnum(WHDELDEV,dev.DevUID(),tmpDITName);
     AddEnum(WHEDITDEV,dev.DevUID(),tmpDITName);
+    if(!FirstEnum) {
+      gotValue(NSSETUP,WHDELDEV,dev.DevUID());
+      gotValue(NSSETUP,WHEDITDEV,dev.DevUID());
+      FirstEnum=true;
+    }
   }
 }
 uint8_t SetupMenu::Navigate(uint8_t _Button) {
@@ -150,4 +157,21 @@ void TodeSetup::getValues(bool SelOnly) {
   if(SelectedWHandleUID()==WHNETID  ||!SelOnly) { gotValue(NSTODESETUP, WHNETID,   Ebyte.NetID()); }
   if(SelectedWHandleUID()==WHRFADDR ||!SelOnly) { gotValue(NSTODESETUP, WHRFADDR,  Ebyte.Address()); }
   if(SelectedWHandleUID()==WHRFFREQ ||!SelOnly) { gotValue(NSTODESETUP, WHRFFREQ,  Ebyte.Frequency()); }
+}
+//-------------------------------------------------------------------------------------------------
+// SystemMenu
+//-------------------------------------------------------------------------------------------------
+void SystemMenu::DisplayScreen() {
+  ClearScreen();
+  NewWFLabel  (1,TFT_COL_X(0),  TFT_ROW_Y(0), F("System Menu"),    WHTITLE);
+  NewWFLabel  (0,TFT_COL_X(0),  TFT_ROW_Y(1), F("TodeFW:"));
+  NewWFLabel  (0,TFT_COL_X(8),  TFT_ROW_Y(1), TODEFW);
+  NewWFLabel  (0,TFT_COL_X(0),  TFT_ROW_Y(2), F("DITSver:"));
+  NewWFLabel  (0,TFT_COL_X(9),  TFT_ROW_Y(2), DITSVER);
+}
+uint8_t SystemMenu::Navigate(uint8_t _Button) {
+  uint8_t RtnNavKey = OnScreenNavigate(_Button);
+  DBUIAENTER((RtnNavKey,HEX),("SystemMenu::Navigate (RtnNavKey)\n"))
+
+  return RtnNavKey;
 }
