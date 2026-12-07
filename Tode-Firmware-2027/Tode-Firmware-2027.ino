@@ -5,15 +5,33 @@
 #include <Adafruit_ST7735.h>
 #include <DigKeyPadBD241S.h>
 #include <TGTEbyte.h>
+#include <BitFields.h>
 
 #define RFSERIAL Serial3      // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-//#define RELAYNODE             // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+#define RELAYNODE             // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
 #define DEVLOOPPERSEC 4       // Determines readings/compare per second on devices. Dig exc.sonar is instant.
+
+// Common #define syntax
+// WH - Widget Handlers uint16_t
+// NS - Navigate Screens uint16_t
+// NAV - Button and RtnKeys uint8_t
+// BF - Bit Field
+class bfMem : public BitFields {
+public:
+  bfMem() : BitFields(0,0x02FF) { memset(RAM_EEPROM, 0xFF, sizeof(RAM_EEPROM)); }
+protected:
+  uint8_t pmemRead(int _addr) override { return RAM_EEPROM[_addr]; }
+  void pmemWrite(int _addr, uint8_t _value) override { RAM_EEPROM[_addr]=_value; }
+private:
+  uint8_t RAM_EEPROM[0x0300];
+};
+
 //UI
 Adafruit_ST7735 oDSP(/*cs*/6,/*dc*/7,/*rst*/5); //TFT(cs, dc(rs)(cd), rst)
 KeyPad* ButtonCapture = nullptr;
+bfMem bfSetgs;
 //DitsUI(Adafruit_GFX& _GFX, DITSEngine& _Dits, TGTEbyte& _Ebyte)
-LDevices LDevs;                     // Local Devices Container
+LDevices LDevs(bfSetgs);             // Local Devices Container
 DITImplement DITS(RFSERIAL, LDevs);  // RF-DITS Engine Implementation
 TGTEbyte oEbyte(RFSERIAL,/*M0*/9,/*M1*/8,/*AUX*/50);
 
@@ -52,7 +70,11 @@ void DumpDITS() {
 void setup() {
   RFSERIAL.begin(9600);        // Start Radio Communications for DITS
   Serial.begin(115200);
+
   Serial.println(F("DitsUI Test"));
+  Serial.print("bfSetgs.dataDef(0)=");
+  Serial.println(bfSetgs.dataDef(0));
+
   tmpname = new char[DITS.DITNameChar];
 
   DITS.begin();               // Start RF-DITS protocol
@@ -92,24 +114,25 @@ void setup() {
   
     // Assign local device settings
     LDevs.LoadDevice(R1devUID, DT_ONOFFOUT);
-    LDevs.Setg(R1devUID, SGPIN1, 20);
-    LDevs.Setg(R1devUID, SG1PULLUP, false);
-    LDevs.Setg(R1devUID, SG1ACTLOW, true);
+    //Setgs(uint8_t _devUID, uint8_t _devType, uint8_t _dataType, uint8_t _fieldIdx, uint16_t _value)
+    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONOFFPIN, 20);
+    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
+    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
     
     LDevs.LoadDevice(R2devUID, DT_ONOFFOUT);
-    LDevs.Setg(R2devUID, SGPIN1, 21);
-    LDevs.Setg(R2devUID, SG1PULLUP, false);
-    LDevs.Setg(R2devUID, SG1ACTLOW, true);
+    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONOFFPIN, 21);
+    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
+    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
     
     LDevs.LoadDevice(R3devUID, DT_ONOFFOUT);
-    LDevs.Setg(R3devUID, SGPIN1, 22);
-    LDevs.Setg(R3devUID, SG1PULLUP, false);
-    LDevs.Setg(R3devUID, SG1ACTLOW, true);
+    LDevs.Setgs(R3devUID, DT_ONOFFOUT, ONOFFPIN, 22);
+    LDevs.Setgs(R3devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
+    LDevs.Setgs(R3devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
 
     LDevs.LoadDevice(R4devUID, DT_ONOFFOUT);
-    LDevs.Setg(R4devUID, SGPIN1, 23);
-    LDevs.Setg(R4devUID, SG1PULLUP, false);
-    LDevs.Setg(R4devUID, SG1ACTLOW, true);
+    LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONOFFPIN, 23);
+    LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
+    LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
 
   #else
     DITS.UpdateThisNodeName("Handheld");

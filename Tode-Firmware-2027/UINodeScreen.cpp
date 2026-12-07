@@ -17,7 +17,7 @@ void NodeScreen::DisplayScreen() {
         AddEnum(dev.DevUID(),0,F("OFF"));
         AddEnum(dev.DevUID(),1,F("ON"));
         break;
-      case DT_DIST:
+      case DT_TESONAR:
         NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row), TUINT+TDEC,dev.DevUID());
         break;
       case DT_ANAINPUT:
@@ -42,6 +42,7 @@ uint8_t NodeScreen::Navigate(uint8_t _Button) {
   if(RtnNavKey==NAVSETVAL) {
     if(NScrIdx==THISNODE) {
       // This Node value Set //Value(uint8_t _devUID, uint16_t _Value)
+      DBUIAINFO((SelectedWValue()),("NodeScreen::Navigate RtnNavKey==NAVSETVAL NScrIdx==THISNODE Dits.LDev.Value[SET](SelectedWValue)\n"))
       Dits.LDev.Value(SelectedWHandleUID(),SelectedWValue());
     } else {
       // Remote Node value Set

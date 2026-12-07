@@ -2,103 +2,103 @@
 #include "LDevices.h"
 
 //-------------------------------------------------------------------------------------------------
-// LDigitalDevice
+// LOnOffDevice
 //-------------------------------------------------------------------------------------------------
-uint16_t LDigitalDev::Value() {
+uint16_t LOnOffDev::Value() {
   if(!Valid()) return 0;
-  if(devType==DT_ONOFFOUT||devType==DT_ONOFFIN) {
-    //DBHAAINFO((Pin1()),(val),("LDigitalDev::Value[GET] digitalRead(Pin)=(val)\n"))
-    bool val = digitalRead(Pin1()+Pin1Offset);
-    val = (Pin1ActLow()) ? !val : val;
-    return val;
-  } else if(devType==DT_DIST) {
-    if(!sampleDiv) return 0;
-    uint32_t sum = 0;
-    for(uint8_t i=0; i<sampleDiv; i++) sum += samples[i];
-    DBHAAINFO((sum),(sampleDiv),("(sum,sampleDiv)"))
-    return sum / sampleDiv;
-  }
-  return 0;
+  //DBHAAINFO((bfSetgs.get(devUID,ONOFFPIN)),(val),("LOnOffDev::Value[GET] digitalRead(Pin)=(val)\n"))
+  bool val = digitalRead(Pin);
+  val = ActLow ? !val : val;
+  return val;
 }
-bool LDigitalDev::Value(uint16_t _Value) {   // 0=OFF, 1=ON
+bool LOnOffDev::Value(uint16_t _Value) {   // 0=OFF, 1=ON
   if(!Valid()) return false;
   if(devType==DT_ONOFFIN) return false;
-  if(devType==DT_DIST) return false;
   bool val = (_Value != 0); 
-  val = Pin1ActLow() ? !val : val;
-  digitalWrite(Pin1()+Pin1Offset,val);
-  //DBHAAINFO((Pin1()),(val),("LDigitalDev::Value[SET] digitalWrite(Pin,val)\n"))
+  val = ActLow ? !val : val;
+  digitalWrite(Pin,val);
+  //DBHAAINFO((Pin),(val),("LOnOffDev::Value[SET] digitalWrite(Pin,val)\n"))
   return true;
 }
-void LDigitalDev::Loop() {
-  if(!Valid()) return;
-  // generate 10-microsecond pulse to TRIG pin
-  if(samples!=nullptr) {
-    //DBHAAINFO((Pin1()),(Pin2()),("LDigitalDev::Value() (TrigPin,EchoPin) devType==DT_DIST\n"))
-    if(sampleDiv<DISTSAMPLES) sampleDiv++;
-    digitalWrite(Pin1()+Pin1Offset, LOW);delayMicroseconds(2);
-    digitalWrite(Pin1()+Pin1Offset, HIGH);delayMicroseconds(10); 
-    digitalWrite(Pin1()+Pin1Offset, LOW);
-    unsigned long duration = pulseIn(Pin2()+Pin2Offset, HIGH, 30000UL); // measure duration of pulse from ECHO pin
-    samples[sampleIdx] = (uint16_t)(duration * 100UL / 148UL); // Return in 1/100ths of an inch.
-    //DBHAAINFO((sampleIdx),(samples[sampleIdx]),("<sampleIdx><samples[sampleIdx]>"))
-    if(++sampleIdx>=DISTSAMPLES) sampleIdx = 0;
-  }
-}
-bool LDigitalDev::Setg(uint16_t _setg, uint16_t _value) {
-  switch(_setg) {
-    case SGPIN1:    if(Pin1()!=_value)        {bNewSetgs=true;Pin1(_value);       } return true;
-    case SG1PULLUP: if(Pin1PullUp()!=_value)  {bNewSetgs=true;Pin1PullUp(_value); } return true;
-    case SG1ACTLOW: if(Pin1ActLow()!=_value)  {bNewSetgs=true;Pin1ActLow(_value); } return true;
-    case SGPIN2:    if(Pin2()!=_value)        {bNewSetgs=true;Pin2(_value);       } return true;
-    case SG2PULLUP: if(Pin2PullUp()!=_value)  {bNewSetgs=true;Pin2PullUp(_value); } return true;
-    case SG2ACTLOW: if(Pin2ActLow()!=_value)  {bNewSetgs=true;Pin2ActLow(_value); } return true;
-  }
-  return false;
-}
-uint16_t LDigitalDev::Setg(uint16_t _setg) {
-  switch(_setg) {
-    case SGPIN1:    return Pin1();
-    case SG1PULLUP: return Pin1PullUp();
-    case SG1ACTLOW: return Pin1ActLow();
-    case SGPIN2:    return Pin2();
-    case SG2PULLUP: return Pin2PullUp();
-    case SG2ACTLOW: return Pin2ActLow();
-  }
-  return 0;  
-}
-bool LDigitalDev::Valid() {
-  if(!bNewSetgs) return bIsValid; // If no new settings were set return IsValid State.
-  bNewSetgs=false;                // Mark these settings as checked by below.
-  bIsValid=false;                 // New settings default invalid till check complete.
-
-  bool Pin1OK=false;
-  if(!Pin1OK && Pin1()>=DIGPINRNGMIN && Pin1()<=DIGPINRNGMAX ) {Pin1Offset=0;Pin1OK=true;}
-  if(!Pin1OK && Pin1()>=ANAPINRNGMIN && Pin1()<=ANAPINRNGMAX ) {Pin1Offset=A0;Pin1OK=true;}
+bool LOnOffDev::Valid() {
+  if(!NewSettings) return bIsValid;   // If no new settings were set return IsValid State.
+  NewSettings=false; bIsValid=false;  // Mark these settings as checked by below, default invalid till checked.
   
-  bool Pin2OK=false;
-  if(devType==DT_DIST) {
-    if(!Pin2OK && Pin2()>=DIGPINRNGMIN && Pin2()<=DIGPINRNGMAX ) {Pin2Offset=0;Pin2OK=true;}
-    if(!Pin2OK && Pin2()>=ANAPINRNGMIN && Pin2()<=ANAPINRNGMAX ) {Pin2Offset=A0;Pin2OK=true;}
+  if(devUID==BNONE) {DBHERROR(("LOnOffDev::Valid _devUID==BNONE\n")) return false;}
+  if(!bfSetgs.dataDef(DTONOFF,devUID)) {DBHERROR(("LOnOffDev::Valid !bfSetgs.dataDef(DTONOFF,_devUID)\n")) return false;}
+  Pin     =bfSetgs.get(devUID, ONOFFPIN);
+  PullUp  =bfSetgs.get(devUID, ONOFFPULLUP);
+  ActLow  =bfSetgs.get(devUID, ONOFFACTLOW);
+
+  if( !((Pin>=DIGPINRNGMIN && Pin<=DIGPINRNGMAX) || (Pin>=ANAPINRNGMIN && Pin<=ANAPINRNGMAX)) ) return false;
+  if(Pin>=ANAPINRNGMIN && Pin<=ANAPINRNGMAX) Pin=Pin+A0;
+  if(devType==DT_ONOFFOUT) {
+    digitalWrite(Pin,ActLow ? HIGH : LOW);
+    pinMode(Pin,OUTPUT);
+  } else if(devType==DT_ONOFFIN) {
+    pinMode(Pin,PullUp ? INPUT_PULLUP : INPUT);
   }
 
-  bool pinModeSetOK = false;
-  if(Pin1OK) {
-    if(devType==DT_ONOFFOUT) {
-      digitalWrite(Pin1()+Pin1Offset, Pin1ActLow() ? HIGH : LOW);
-      pinMode(Pin1()+Pin1Offset,OUTPUT);
-      pinModeSetOK=true;
-    } else if (devType==DT_ONOFFIN) {
-      pinMode(Pin1()+Pin1Offset, Pin1PullUp() ? INPUT_PULLUP : INPUT);
-      pinModeSetOK=true;
-    } else if (devType==DT_DIST && Pin2OK && Pin1()+Pin1Offset!=Pin2()+Pin2Offset) {
-      digitalWrite(Pin1()+Pin1Offset, Pin1ActLow() ? HIGH : LOW);
-      pinMode(Pin1()+Pin1Offset,OUTPUT);
-      pinMode(Pin2()+Pin2Offset,Pin2PullUp() ? INPUT_PULLUP : INPUT);
-      pinModeSetOK=true;
-    }
+  bIsValid=true;
+  return bIsValid; 
+}
+//-------------------------------------------------------------------------------------------------
+// LSonarDev
+//-------------------------------------------------------------------------------------------------
+uint16_t LSonarDev::Value() {
+  if(!Valid()) return 0;
+  if(samples==nullptr) {
+    digitalWrite(PinT, TActLow ? HIGH : LOW);delayMicroseconds(2); // generate 10-microsecond pulse to TRIG pin
+    digitalWrite(PinT, TActLow ? LOW : HIGH);delayMicroseconds(10); 
+    digitalWrite(PinT, TActLow ? HIGH : LOW);
+    unsigned long duration = pulseIn(PinR, RActLow ? LOW : HIGH, 30000UL); // measure duration of pulse from ECHO pin
+    return (uint16_t)(duration * 100UL / 148UL); // Return in 1/100ths of an inch    
   }
-  bIsValid=pinModeSetOK;
+  if(!sampleDiv) return 0;
+  uint32_t sum = 0;
+  for(uint8_t i=0; i<sampleDiv; i++) sum += samples[i];
+  return sum / sampleDiv;
+}
+void LSonarDev::Loop() {
+  if(!Valid()) return;
+  if(samples==nullptr) return;
+  
+  if(sampleDiv<sampleSize) sampleDiv++;
+  digitalWrite(PinT, TActLow ? HIGH : LOW);delayMicroseconds(2); // generate 10-microsecond pulse to TRIG pin
+  digitalWrite(PinT, TActLow ? LOW : HIGH);delayMicroseconds(10); 
+  digitalWrite(PinT, TActLow ? HIGH : LOW);
+  unsigned long duration = pulseIn(PinR, RActLow ? LOW : HIGH, 30000UL); // measure duration of pulse from ECHO pin
+  samples[sampleIdx] = (uint16_t)(duration * 100UL / 148UL); // Return in 1/100ths of an inch.
+  if(++sampleIdx>=sampleSize) sampleIdx = 0;
+  //DBHAAINFO((sampleIdx),(samples[sampleIdx]),("sampleIdx,samples[sampleIdx] LSonarDev::Loop\n"))
+}
+bool LSonarDev::Valid() {
+  if(!NewSettings) return bIsValid;   // If no new settings were set return IsValid State.
+  NewSettings=false; bIsValid=false;  // Mark these settings as checked by below, default invalid till checked.
+  
+  if(devUID==BNONE) {DBHERROR(("LSonarDev::Valid devUID==BNONE\n")) return false;}
+  if(!bfSetgs.dataDef(DTSONAR,devUID)) {DBHERROR(("LSonarDev::Valid !bfSetgs.dataDef(DTSONAR,devUID)\n")) return false;}
+  PinT      =bfSetgs.get(devUID, SNRTPIN);
+  TActLow   =bfSetgs.get(devUID, SNRTPINACTLOW);
+  PinR      =bfSetgs.get(devUID, SNREPIN);
+  RPullUp   =bfSetgs.get(devUID, SNREPINPULLUP);
+  RActLow   =bfSetgs.get(devUID, SNREPINACTLOW);
+  
+  if( !((PinT>=DIGPINRNGMIN && PinT<=DIGPINRNGMAX) || (PinT>=ANAPINRNGMIN && PinT<=ANAPINRNGMAX)) ) return false;
+  if(PinT>=ANAPINRNGMIN && PinT<=ANAPINRNGMAX) PinT=PinT+A0;
+  if( !((PinR>=DIGPINRNGMIN && PinR<=DIGPINRNGMAX) || (PinR>=ANAPINRNGMIN && PinR<=ANAPINRNGMAX)) ) return false;
+  if(PinR>=ANAPINRNGMIN && PinR<=ANAPINRNGMAX) PinR=PinR+A0;
+
+  digitalWrite(PinT,TActLow);
+  pinMode(PinT,OUTPUT);
+  pinMode(PinR,RPullUp ? INPUT_PULLUP : INPUT);
+
+  delete[] samples; samples = nullptr;
+  sampleDiv = 0, sampleIdx = 0;
+  sampleSize=bfSetgs.get(devUID, SNRSAMPLES)*4;
+  if(sampleSize!=0) samples = new uint16_t[sampleSize]();
+
+  bIsValid=true;
   return bIsValid; 
 }
 //-------------------------------------------------------------------------------------------------
@@ -106,7 +106,7 @@ bool LDigitalDev::Valid() {
 //-------------------------------------------------------------------------------------------------
 uint16_t LAnalogInDev::Value() {
   if(!Valid()) return 0;
-  if(Samples()==0 || samples==nullptr || !sampleDiv) return analogRead(Pin()+Pin1Offset);
+  if(samples==nullptr||!sampleDiv) return analogRead(Pin);
   uint32_t sum = 0;
   for(uint8_t i=0; i<sampleDiv; i++) sum += samples[i];
   DBHAAINFO((sum),(sampleDiv),("(sum,sampleDiv)"))
@@ -114,55 +114,43 @@ uint16_t LAnalogInDev::Value() {
 }
 void LAnalogInDev::Loop() {
   if(!Valid()) return;
-  if(Samples()==0) return;
-  if(samples!=nullptr) {
-    //DBHAAINFO((Pin1()),(Pin2()),("LAnalogInDev::Value() (TrigPin,EchoPin) devType==DT_DIST\n"))
-    if(sampleDiv<Samples()*4) sampleDiv++;
-    samples[sampleIdx] = analogRead(Pin()+Pin1Offset);
-    //DBHAAINFO((sampleIdx),(samples[sampleIdx]),("<sampleIdx><samples[sampleIdx]>"))
-    if(++sampleIdx>=Samples()*4) sampleIdx = 0;
-  }
-}
-bool LAnalogInDev::Setg(uint16_t _setg, uint16_t _value) {
-  switch(_setg) {
-    case SGPIN1:    if(Pin()!=_value)           {bNewSetgs=true;Pin(_value);DBHAINFO((_value),("Pin(_value)"))       }     return true;
-    case SG1PULLUP: if(PullUp()!=_value)        {bNewSetgs=true;PullUp(_value); }     return true;    
-    case SGMULTNRT: if(MultNumerator()!=_value) {bNewSetgs=true;MultNumerator(_value); }  return true;
-    case SGROFFSET: if(RawOffset()!=_value)     {bNewSetgs=true;RawOffset(_value); }      return true;
-    case SGSAMPLES: if(Samples()!=_value)       {bNewSetgs=true;Samples(_value); }        return true;
-  }
-  return false;
-}
-uint16_t LAnalogInDev::Setg(uint16_t _setg) {
-  switch(_setg) {
-    case SGPIN1:    return Pin();
-    case SG1PULLUP: return PullUp();
-    case SGMULTNRT: return MultNumerator();
-    case SGROFFSET: return RawOffset();
-    case SGSAMPLES: return Samples();
-  }
-  return 0;
+  if(samples==nullptr) return;
+  if(sampleDiv<sampleSize) sampleDiv++;
+  samples[sampleIdx] = analogRead(Pin);
+  //DBHAAINFO((sampleIdx),(samples[sampleIdx]),("sampleIdx,samples[sampleIdx] LAnalogInDev::Loop\n"))
+  if(++sampleIdx>=sampleSize) sampleIdx = 0;
 }
 bool LAnalogInDev::Valid() {
-  if(!bNewSetgs) return bIsValid; // If no new settings were set return IsValid State.
-  bNewSetgs=false;                // Mark these settings as checked by below.
-  bIsValid=false;                 // New settings default invalid till check complete.
-
-  if(Pin()>=ANAPINRNGMIN && Pin()<=ANAPINRNGMAX) {
-    Pin1Offset=A0;
-    pinMode(Pin()+Pin1Offset, PullUp() ? INPUT_PULLUP : INPUT );
-    bIsValid=true;
+  if(!NewSettings) return bIsValid; // If no new settings were set return IsValid State.
+  if(devUID==BNONE) return false;   // Make sure devUID is set.
+  NewSettings=false;                // Mark these settings as checked by below.
+  bIsValid=false;                   // New settings default invalid till check complete.
+  
+  uint8_t bfPin = bfSetgs.get(devUID,AINPIN);
+  if(bfPin>=ANAPINRNGMIN && bfPin<=ANAPINRNGMAX) {
+    Pin=bfPin+A0; bIsValid=true;
+    pinMode(Pin, bfSetgs.get(devUID,AINPINPULLUP) ? INPUT_PULLUP : INPUT );
   }
-
+  
   delete[] samples; samples = nullptr;
   sampleDiv = 0, sampleIdx = 0;
-  if(Samples()!=0) samples = new uint16_t[Samples()*4]();
+  sampleSize=bfSetgs.get(devUID, AINSAMPLES)*4;
+  if(sampleSize!=0) samples = new uint16_t[sampleSize]();
 
+  bIsValid=true;
   return bIsValid;
 }
 //-------------------------------------------------------------------------------------------------
 // LDevices Container
 //-------------------------------------------------------------------------------------------------
+LDevices::LDevices(BitFields& _bfSetgs) : bfSetgs(_bfSetgs) { 
+    // These settings are static per Setgs memory.
+    _bfSetgs.defineDataType(DTONOFF,ONOFFBF);
+    _bfSetgs.defineDataType(DTSONAR,SONARBF);
+    _bfSetgs.defineDataType(DTS3WIRE,S3WIREBF);
+    _bfSetgs.defineDataType(DTANAIN,ANAINBF);
+    _bfSetgs.defineDataType(DTSETPT,SETPTBF);
+  }
 uint16_t LDevices::Value(uint8_t _devUID) {
   for(uint8_t i=0; i<LDPidx; i++) {
     if(LDevPool[i]==nullptr) continue;
@@ -179,73 +167,75 @@ bool LDevices::Value(uint8_t _devUID, uint16_t _Value) {
     if(LDevPool[i]==nullptr) continue;
     if(LDevPool[i]->DevUID() == _devUID) {  
       bool RtnValue = LDevPool[i]->Value(_Value);
-      //DBHAAAINFO((_devUID,HEX),(_Value),(RtnValue),("DITDevices::Value(DevUID,[SET]Value)(RtnValue)\n"))
+      DBHAAAINFO((_devUID,HEX),(_Value),(RtnValue),("LDevices::Value[SET](DevUID,Value)(RtnValue)\n"))
       return RtnValue;
     }
   }
   return false;
 }
-bool LDevices::Setg(uint8_t _devUID, uint16_t _setg, uint16_t _value) {
-  DBHAAAENTER((_devUID,HEX),(_setg,HEX),(_value),("LDevices::Setg[SET](DevUID,Setg,value)\n"))
-  for(uint8_t i=0; i<LDPidx; i++) {
-    if(LDevPool[i]==nullptr) continue;
-    if(LDevPool[i]->DevUID() == _devUID) {  
-      DBHINFO(("LDevices::Setg[SET] devUID Found\n"))
-      return LDevPool[i]->Setg(_setg,_value);
-    }
-  }
-  DBHINFO(("LDevices::Setg[SET] devUID Not Found\n"))
-  return false;  
-}
-uint16_t LDevices::Setg(uint8_t _devUID, uint16_t _setg) {
-  DBHAAENTER((_devUID,HEX),(_setg,HEX),("LDevices::Setg[GET](DevUID,Setg) devUID Found\n"))
-  for(uint8_t i=0; i<LDPidx; i++) {
-    if(LDevPool[i]==nullptr) continue;
-    if(LDevPool[i]->DevUID() == _devUID) {  
-      DBHAAINFO((_devUID,HEX),(_setg,HEX),("LDevices::Setg[GET](DevUID,Setg) devUID Found\n"))
-      return LDevPool[i]->Setg(_setg);
-    }
-  }
-  return 0;  
+//-------------------------------------------------------------------------------------------------
+uint16_t LDevices::Setgs(uint8_t _devUID, uint8_t _devType, uint8_t _dataType, uint8_t _fieldIdx) {
+  if(!LoadDevice(_devUID,_devType)) {DBHERROR(("LDevices::Setgs[GET] !LoadDevice\n")) return 0;};
+  return bfSetgs.get(_devUID,_dataType,_fieldIdx);
 }
 //-------------------------------------------------------------------------------------------------
-void LDevices::LDevProcLoop() {
-  for(uint8_t i=0; i<LDPidx; i++) {                         // Run Loop on Devices
-    if(LDevPool[i]!=nullptr) { LDevPool[i]->Loop(); }
-  }
+bool LDevices::Setgs(uint8_t _devUID, uint8_t _devType, uint8_t _dataType, uint8_t _fieldIdx, uint16_t _value) {
+  if(!LoadDevice(_devUID,_devType,true)) {DBHERROR(("LDevices::Setgs[SET] !LoadDevice\n")) return false;}
+  return bfSetgs.set(_devUID,_dataType,_fieldIdx,_value);
 }
 //-------------------------------------------------------------------------------------------------
-bool LDevices::LoadDevice(uint8_t _devUID, uint8_t _devType) {
+bool LDevices::LoadDevice(uint8_t _devUID, uint8_t _devType, bool _newSettings) {
   DBHAAENTER((_devUID,HEX),(_devType,HEX),("LDevices::LoadDevice(devUID,devType)\n"))
-  
-  // Check for existing devUID
+  if(_devUID==BNONE) return false;    // Make sure devUID is set.
+
+  // Check for existing devUID Device
   uint8_t DeletedIdx = BNONE;
   for(uint8_t i=0; i<LDPidx; i++) {
     if(LDevPool[i]==nullptr) {DeletedIdx=i;continue;}
     if(LDevPool[i]->DevUID() == _devUID) { 
       if(LDevPool[i]->devType!=_devType) { DBHERROR(("LDevices::LoadDevice LDevPool[i]->devType!=_devType\n")) return false; }
+      if(_newSettings) LDevPool[i]->NewSettings=true;
       return true; 
     }
   }
-  if(LDPidx>=MAXDEVICES) { DBHERROR(("LDevices::LoadDevice LDPidx>=MAXDIGDEVICES\n")) return false; }
+
+  // If not found.  Create new devUID Device, defaults to _newSettings=true
+  if(DeletedIdx==BNONE && LDPidx>=MAXDEVICES) { DBHERROR(("LDevices::LoadDevice LDPidx>=MAXDIGDEVICES\n")) return false; }
   uint8_t UseIdx = (DeletedIdx!=BNONE) ? DeletedIdx : LDPidx;
+
   switch(_devType) {
     case DT_ONOFFOUT:
     case DT_ONOFFIN:
-    case DT_DIST:
-      LDevPool[UseIdx] = new LDigitalDev(_devUID,_devType);
-      break;
-    case DT_STSTP3W:  break;
+      if(!bfSetgs.dataDef(DTONOFF,_devUID)) {DBHERROR(("LDevices::LoadDevice !bfSetgs.dataDef(DTONOFF,_devUID)\n")) return false;};
+      LDevPool[UseIdx] = new LOnOffDev(bfSetgs,_devUID,_devType);   // Setup a new obj & define Setgs dataType
+      if(DeletedIdx==BNONE) LDPidx++;
+      bfSetgs.set(_devUID,ONOFFPULLUP,0); // set default values
+      bfSetgs.set(_devUID,ONOFFACTLOW,0);
+      return true;
+    case DT_TESONAR:
+      if(!bfSetgs.dataDef(DTSONAR,_devUID)) {DBHERROR(("LDevices::LoadDevice !bfSetgs.dataDef(DTSONAR,_devUID)\n")) return false;};
+      LDevPool[UseIdx] = new LSonarDev(bfSetgs,_devUID,_devType);   // Setup a new obj & define Setgs dataType
+      if(DeletedIdx==BNONE) LDPidx++;
+      bfSetgs.set(_devUID,SNRTPINACTLOW,0); // set default values
+      bfSetgs.set(_devUID,SNREPINPULLUP,0);
+      bfSetgs.set(_devUID,SNREPINACTLOW,0);
+      bfSetgs.set(_devUID,SNRSAMPLES,0);
+      return true;
+    case DT_STSTP3W:  return false;
     case DT_ANAINPUT:
-      LDevPool[UseIdx] = new LAnalogInDev(_devUID,_devType);
-      break;
-    case DT_ANAOUTPUT: break;
-    case DT_DLSETPOINT: break;
-    case DT_DLMATH:   break;
-    default:          return false;
+      if(!bfSetgs.dataDef(DTANAIN,_devUID)) {DBHERROR(("LDevices::LoadDevice !bfSetgs.dataDef(DTANAIN,_devUID)\n")) return false;};
+      LDevPool[UseIdx] = new LAnalogInDev(bfSetgs,_devUID,_devType);
+      if(DeletedIdx==BNONE) LDPidx++;
+      bfSetgs.set(_devUID,AINPINPULLUP,0); // set default values
+      bfSetgs.set(_devUID,AINMULT,1);
+      bfSetgs.set(_devUID,AINROFFSET,0);
+      bfSetgs.set(_devUID,AINSAMPLES,0);
+      return true;
+    case DT_ANAOUTPUT: return false;
+    case DT_DLSETPOINT: return false;
+    case DT_DLMATH:   return false;
   }
-  if(DeletedIdx==BNONE) LDPidx++;
-  return true;
+  return false;
 }
 //-------------------------------------------------------------------------------------------------
 bool LDevices::DeleteDevice(uint8_t _devUID) {
@@ -253,8 +243,15 @@ bool LDevices::DeleteDevice(uint8_t _devUID) {
     if(LDevPool[i]==nullptr) continue;
     if(LDevPool[i]->DevUID()==_devUID) {
       delete LDevPool[i]; LDevPool[i] = nullptr;
+      bfSetgs.dataDel(_devUID);
       return true;
     }
   } 
   return false;
+}
+//-------------------------------------------------------------------------------------------------
+void LDevices::LDevProcLoop() {
+  for(uint8_t i=0; i<LDPidx; i++) {                         // Run Loop on Devices
+    if(LDevPool[i]!=nullptr) { LDevPool[i]->Loop(); }
+  }
 }

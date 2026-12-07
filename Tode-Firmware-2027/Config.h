@@ -28,7 +28,7 @@
 ///@{
 // 0x[7] Device Types
 #define DT_ONOFFOUT        0x7E    ///< On/Off Switching Device
-#define DT_DIST         0x7A    ///< Distance Sensing Device
+#define DT_TESONAR         0x7A    ///< Distance Sensing Device
 #define DT_STSTP3W      0x79    ///< Start Stop 3-Wire
 #define DT_ANAINPUT     0x78    ///< Analog Device (Pressure, Temperature)
 #define DT_ANAOUTPUT    0x77    ///< Analog Output (PWM control)

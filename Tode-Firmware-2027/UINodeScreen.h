@@ -10,9 +10,10 @@
 #define NSNODE       0x0A01
 // UI Navigation Screens & Navigation Commands
 // Nav Screens Dynamic
-#define NODEIDXMASK 0x00FF
-#define THISNODE  0x0000
-#define NSNODEMAX   0x09FF   // Sub-Screen 9 of NodeIdx 255(FF).
+#define NODEIDXMASK   0x00FF
+#define THISNODE      0x0000
+#define NSNODEMAX     0x09FF   // Sub-Screen 9 of NodeIdx 255(FF).
+#define WHDEVMAX      0x00FF   // Reserve WH-lowByte for devices
 
 class NodeScreen : public TGTScreen {
 public:

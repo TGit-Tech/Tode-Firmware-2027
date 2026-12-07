@@ -33,8 +33,8 @@ void SetupMenu::DisplayScreen() {
   AddEnum(WHADDDEV,DT_ONOFFOUT,F("OnOffOut"));
   gotValue(NSSETUP,WHADDDEV,DT_ONOFFOUT); // 1st Enum First.
   AddEnum(WHADDDEV,DT_ONOFFIN,F("OnOffIn"));
-  AddEnum(WHADDDEV,DT_DIST,F("Distance"));
-  AddEnum(WHADDDEV,DT_STSTP3W,F("StartStop3W"));
+  AddEnum(WHADDDEV,DT_TESONAR,F("TESonar"));
+  AddEnum(WHADDDEV,DT_STSTP3W,F("StStp3w"));
   AddEnum(WHADDDEV,DT_ANAINPUT,F("AnalogIn"));
   AddEnum(WHADDDEV,DT_ANAOUTPUT,F("AnalogOut"));
   AddEnum(WHADDDEV,DT_DLSETPOINT,F("DLSetPoint"));
