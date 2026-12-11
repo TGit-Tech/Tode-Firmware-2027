@@ -100,6 +100,7 @@ uint8_t DitsUI::ScreenNavigate(uint8_t _Button) {
         deviceUID = OnScreen->SelectedWValue();
       }
       if(deviceUID!=BNONE) {
+        BeingEdited_devUID = deviceUID;
         delete OnScreen; OnScreen=nullptr;
         OnScreen = new DeviceEdit(GFX,NSDEVICEEDIT,Dits,deviceUID);
         OnScreen->DisplayScreen();
@@ -110,6 +111,7 @@ uint8_t DitsUI::ScreenNavigate(uint8_t _Button) {
   } else if(OnScreen->NScrIdx == NSTODESETUP || OnScreen->NScrIdx == NSDEVICEEDIT || OnScreen->NScrIdx == NSSYSTEM) {  
     if(RtnNavKey==NAVKEYLEFT) {
       DBUIINFO(("DitsUI::ScreenNavigate [NSTODESETUP||NSADDDEV||NSSYSTEM] NAVKEYLEFT ->SetupMenu\n"))
+      if(OnScreen->NScrIdx==NSDEVICEEDIT) {BeingEdited_devUID=BNONE;}
       delete OnScreen; OnScreen=nullptr;
       OnScreen = new SetupMenu(GFX,NSSETUP,Dits);
       OnScreen->DisplayScreen();

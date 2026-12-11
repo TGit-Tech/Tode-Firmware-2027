@@ -1,6 +1,6 @@
 #include "UITodeSetup.h"
 
-// Widget Handled within Screen so keep WH defines local/hidden.
+// Widgets Handled within Screen so keep WH defines local/hidden (in .cpp).
 // Tode Edit Widget Handles
 #define WHNODENAME      0xDA02    // D for Widget
 #define WHSECNET        0xDA03

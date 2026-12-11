@@ -32,30 +32,6 @@
 #define DT_STSTP3W      0x79    ///< Start Stop 3-Wire
 #define DT_ANAINPUT     0x78    ///< Analog Device (Pressure, Temperature)
 #define DT_ANAOUTPUT    0x77    ///< Analog Output (PWM control)
-#define DT_DLSETPOINT   0x76    ///< Dev Logic Control Boundary
-#define DT_DLMATH       0x75    ///< Dev Logic Compare / Math Device
 
-#define DT_MINBOUNDARY  0x75    ///< MINIMUM BOUNDARY CHECK FOR ADD DEVICE KEYS
-///@}
-
-///@defgroup DCSP [DT] Device Control Set Point enumeration. NOT part of DITS. 
-///@{
-#define DCSPO_MIN   0
-#define DCSPO_OFF   0    ///< Less Than or Equal To
-#define DCSPO_ON    1    ///< Greater Than or Equal To
-#define DCSPO_INCR  2    ///< Equal To
-#define DCSPO_DECR  3
-#define DCSPO_MAX   3
-///@}
-
-///@defgroup DCLM [DT] Device Control Logic Mathematics. NOT part of DITS     
-///@{
-#define DCLM_ADD        0x00    ///< Less Than or Equal To
-#define DCLM_SUBTRACT   0x01    ///< Greater Than or Equal To
-#define DCLM_MULTIPLY   0x02    ///< Equal To
-#define DCLM_DIVIDE     0x03    ///< Not Equal To
-#define DCLM_AVERAGE    0x04
-#define DCLM_COPY       0x05
-#define DCLM_ICOPY      0x06
 ///@}
 */

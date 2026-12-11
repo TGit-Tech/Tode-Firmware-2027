@@ -7,9 +7,9 @@
 #include <TGTEbyte.h>
 #include <BitFields.h>
 
-#define RFSERIAL Serial3      // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-#define RELAYNODE             // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
-#define DEVLOOPPERSEC 4       // Determines readings/compare per second on devices. Dig exc.sonar is instant.
+#define RFSERIAL Serial3  // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
+//#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+#define DEVLOOPPERSEC 4   // Determines readings/compare per second on devices. Dig exc.sonar is instant.
 
 // Common #define syntax
 // WH - Widget Handlers uint16_t
@@ -18,7 +18,10 @@
 // BF - Bit Field
 class bfMem : public BitFields {
 public:
-  bfMem() : BitFields(0,0x02FF) { memset(RAM_EEPROM, 0xFF, sizeof(RAM_EEPROM)); }
+  bfMem() : BitFields(0,0x02FF) { 
+    memset(RAM_EEPROM, 0xFF, sizeof(RAM_EEPROM)); 
+    UsedPins = 0xFFFF00000003C000ULL; // 16-17 & 48-63 un-available
+  }
 protected:
   uint8_t pmemRead(int _addr) override { return RAM_EEPROM[_addr]; }
   void pmemWrite(int _addr, uint8_t _value) override { RAM_EEPROM[_addr]=_value; }
@@ -26,22 +29,18 @@ private:
   uint8_t RAM_EEPROM[0x0300];
 };
 
-//UI
-Adafruit_ST7735 oDSP(/*cs*/6,/*dc*/7,/*rst*/5); //TFT(cs, dc(rs)(cd), rst)
-KeyPad* ButtonCapture = nullptr;
-bfMem bfSetgs;
-//DitsUI(Adafruit_GFX& _GFX, DITSEngine& _Dits, TGTEbyte& _Ebyte)
-LDevices LDevs(bfSetgs);             // Local Devices Container
-DITImplement DITS(RFSERIAL, LDevs);  // RF-DITS Engine Implementation
-TGTEbyte oEbyte(RFSERIAL,/*M0*/9,/*M1*/8,/*AUX*/50);
+Adafruit_ST7735 oDSP(/*cs*/6,/*dc*/7,/*rst*/5);             // TFT Display driver (cs, dc(rs)(cd), rst)
+KeyPad*         ButtonCapture = nullptr;                    // Keypad Button Capture
+bfMem           bfSetgs;                                    // Local Device Settings storage
+LDevices        LDevs(bfSetgs);                             // Local Devices Container
+DITImplement    DITS(RFSERIAL, LDevs);                      // RF-DITS Engine Implementation
+TGTEbyte        oEbyte(RFSERIAL,/*M0*/9,/*M1*/8,/*AUX*/50); // Ebyte Radio Interface
+DitsUI          dUI(oDSP,DITS,oEbyte);                      // Tode User-Interface
 
-DitsUI dUI(oDSP,DITS,oEbyte);
-uint32_t msLastDevLoop = 0;
-uint32_t msTimer = 0;
-int iTestStep = 0;
-uint8_t NavKey = 0;
-char* tmpname; // General use array for DIT get Names
-uint8_t R1devUID = 0xFF, R2devUID = 0xFF, R3devUID = 0xFF, R4devUID = 0xFF;
+uint32_t msLastDevLoop = 0; // Local Device Loop spacer
+uint8_t NavKey = 0;         // Button pressed
+char* tmpname;              // General use array for DIT get Names
+
 //-------------------------------------
 // Debug Displays to track Test Steps
 //-------------------------------------
@@ -100,6 +99,7 @@ void setup() {
   DITS.SecNetCode(0);                 // Assign the 'User' network security code.
 
   #if defined(RELAYNODE)
+    uint8_t R1devUID = 0xFF, R2devUID = 0xFF, R3devUID = 0xFF, R4devUID = 0xFF;
     DITS.UpdateThisNodeName("Relays");  // Make sure this node has a readable name.
     //DITS.UpdateThisNodeRFAddr(0x0001);  // Make sure DITS has the correct RF Address on record. DON'T USE WITH RADIO
     // Add some local devices to DITS
@@ -107,32 +107,34 @@ void setup() {
     DBSAINFO((R1devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay1)=(devUID)\n"))
     R2devUID = DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, "Relay2");
     DBSAINFO((R2devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay2)=(devUID)\n"))
-    R3devUID = DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, "Relay3");
-    DBSAINFO((R3devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay3)=(devUID)\n"))
-    R4devUID = DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, "Relay4");
-    DBSAINFO((R4devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay4)=(devUID)\n"))
+    R3devUID = DITS.AddThisNodeDevice(DT_STSTP3W, DRW, "StrStp");
+    //DBSAINFO((R3devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay3)=(devUID)\n"))
+    //R4devUID = DITS.AddThisNodeDevice(DT_STSTP3W, DRW, "Relay4");
+    //DBSAINFO((R4devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay4)=(devUID)\n"))
   
     // Assign local device settings
     LDevs.LoadDevice(R1devUID, DT_ONOFFOUT);
     //Setgs(uint8_t _devUID, uint8_t _devType, uint8_t _dataType, uint8_t _fieldIdx, uint16_t _value)
-    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONOFFPIN, 20);
-    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
-    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
+    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONEPIN, 20);
+    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONEPINPULLUP, false);
+    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONEPINACTLOW, true);
     
     LDevs.LoadDevice(R2devUID, DT_ONOFFOUT);
-    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONOFFPIN, 21);
-    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
-    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
+    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONEPIN, 21);
+    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONEPINPULLUP, false);
+    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONEPINACTLOW, true);
     
-    LDevs.LoadDevice(R3devUID, DT_ONOFFOUT);
-    LDevs.Setgs(R3devUID, DT_ONOFFOUT, ONOFFPIN, 22);
-    LDevs.Setgs(R3devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
-    LDevs.Setgs(R3devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
-
-    LDevs.LoadDevice(R4devUID, DT_ONOFFOUT);
-    LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONOFFPIN, 23);
-    LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONOFFPULLUP, false);
-    LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONOFFACTLOW, true);
+    LDevs.LoadDevice(R3devUID, DT_STSTP3W);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTRPIN, 22);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTRACTLOW, true);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTPPIN, 23);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTPACTLOW, true);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTSPIN, false);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTSACTLOW, true);
+    //LDevs.LoadDevice(R4devUID, DT_ONOFFOUT);
+    //LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONEPIN, 23);
+    //LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONEPINPULLUP, false);
+    //LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONEPINACTLOW, true);
 
   #else
     DITS.UpdateThisNodeName("Handheld");
@@ -146,6 +148,8 @@ void setup() {
   DITS.setRadioChannel(oEbyte.Channel());
   oEbyte.Mode(ERFNORMMODE);
   DITS.UpdateThisNodeRFAddr(oEbyte.Address());
+
+  DITS.LoadDevices();
 }
 
 void loop() {
@@ -170,11 +174,9 @@ void loop() {
   uint32_t msNow = millis();
   if(msNow - msLastDevLoop >= (1000 / DEVLOOPPERSEC)) {
     msLastDevLoop = msNow;
-    if(dUI.OnScreen->NScrIdx <= NSNODEMAX) {
-      // Only Call Dev Loop outside Setup Screens
-      // Otherwise pinModes get set before pins are assigned.
-      LDevs.LDevProcLoop();
-    }
+    // Only Call Dev Loop outside Setup Screens (Check this works with omitEdited)
+    // Otherwise pinModes get set before pins are assigned.
+    LDevs.LDevProcLoop(dUI.BeingEdited_devUID);
     if(dUI.OnScreen!=nullptr) {   // Load Local Device Values on Every Loop
       if(dUI.OnScreen->NScrIdx==THISNODE) {
         DITSEngine::DeviceDIT dev = DITS.Device();
