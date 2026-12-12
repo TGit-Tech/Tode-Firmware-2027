@@ -94,11 +94,24 @@ uint8_t DitsUI::ScreenNavigate(uint8_t _Button) {
     }
     if(RtnNavKey==NAVSETVAL) {
       uint8_t deviceUID = BNONE;
+      const char* _name;
       if(OnScreen->SelectedWHandleUID()==WHADDDEV) {
-        deviceUID = Dits.AddThisNodeDevice(OnScreen->SelectedWValue(), 0, "new");
+        switch(OnScreen->SelectedWValue()) {
+          case DT_ONOFFOUT:   _name="OnOffOut"; break;
+          case DT_ONOFFIN:    _name="OnOffIn"; break;
+          case DT_ANAOUTPUT:  _name="AnaOut"; break;
+          case DT_ANAINPUT:   _name="AnaIn"; break;
+          case DT_TESONAR:    _name="Sonar";break;
+          case DT_STSTP3W:    _name="StStp";break;
+          case DT_DLSETPOINT: _name="StPt";break;
+          case DT_DLMATH:     _name="Math";break;
+          default:            _name="New";break;
+        }
+        deviceUID = Dits.AddThisNodeDevice(OnScreen->SelectedWValue(), 0, _name); //devAttr=0 is DRO+DSCALE1
       } else if (OnScreen->SelectedWHandleUID()==WHEDITDEV) {
         deviceUID = OnScreen->SelectedWValue();
       }
+      
       if(deviceUID!=BNONE) {
         BeingEdited_devUID = deviceUID;
         delete OnScreen; OnScreen=nullptr;

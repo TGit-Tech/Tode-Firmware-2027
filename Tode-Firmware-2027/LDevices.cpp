@@ -1,6 +1,10 @@
 // LDevices.cpp
 #include "LDevices.h"
 constexpr uint16_t JOIN(uint8_t hByte, uint8_t lByte) {return hByte * 256UL + lByte;}
+#define BFMAX(...) BFMAX2(__VA_ARGS__)
+#define BFMAX2(array, DT, idx) ((1UL << ((array[idx] < 0) ? -array[idx]-1 : array[idx])) - 1)
+#define BFMIN(...) BFMIN2(__VA_ARGS__)
+#define BFMIN2(array, DT, idx) ((array[idx] < 0) ? -(1L << (-array[idx]-1)) : 0)
 _UIParams param;
 
 //-------------------------------------------------------------------------------------------------
@@ -80,15 +84,21 @@ LDeviceI* LDevices::LoadDevice(uint8_t _devUID, uint8_t _devType, bool _newSetti
       if(DeletedIdx==BNONE) LDPidx++;
       return LDevPool[UseIdx];
     case DT_TESONAR:
-      LDevPool[UseIdx] = new LSonarDev(bfSetgs,_devUID,_devType);   // Setup a new obj & define Setgs dataType
+      LDevPool[UseIdx] = new LSonarDev(bfSetgs,_devUID,_devType);
       if(DeletedIdx==BNONE) LDPidx++;
       return LDevPool[UseIdx];
     case DT_STSTP3W:
-      LDevPool[UseIdx] = new LStartStop3W(bfSetgs,_devUID,_devType);   // Setup a new obj & define Setgs dataType
+      LDevPool[UseIdx] = new LStartStop3W(bfSetgs,_devUID,_devType);
       if(DeletedIdx==BNONE) LDPidx++;
       return LDevPool[UseIdx];
-    case DT_DLSETPOINT: return nullptr;
-    case DT_DLMATH:   return nullptr;
+    case DT_DLMATH:
+      LDevPool[UseIdx] = new LMathDev(bfSetgs,_devUID,_devType,LDevPool);
+      if(DeletedIdx==BNONE) LDPidx++;
+      return LDevPool[UseIdx];    
+    case DT_DLSETPOINT: 
+      LDevPool[UseIdx] = new LSetPoint(bfSetgs,_devUID,_devType,LDevPool);
+      if(DeletedIdx==BNONE) LDPidx++;
+      return LDevPool[UseIdx]; 
   }
   return nullptr;
 }
@@ -123,10 +133,10 @@ void LDevices::LDevProcLoop(uint8_t _omitdevUID) {
     JTAG: A4–A7 have JTAG alternate functions
 */
 //-------------------------------------------------------------------------------------------------
-// LOnePinDevice
+// LOnePinDevice (OnOffIn, OnOffOut, AnalogOut)
 //-------------------------------------------------------------------------------------------------
 LOnePinDev::LOnePinDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
-: LDeviceI(_bfSetgs,_devUID,_devType) {
+: LDeviceI(DTONEPIN,_bfSetgs,_devUID,_devType) {
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTONEPIN) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LOnePinDev::LOnePinDev bf already defined\n")) return;}
@@ -228,7 +238,7 @@ const _UIParams& LOnePinDev::UIParams(bool startTitle) {
       break;
     case DT_ANAOUTPUT:
       switch(UICnt) {
-        case 0: p.FLabel=F("Analog Out"); p.DataType=SCRTITLE; p.WHandle=SCRTITLE_WHSHOWSCALE; break;
+        case 0: p.FLabel=F("Analog Out"); p.DataType=SCRTITLE; p.WHandle=TITLEWHSCALE; break;
         case 1: p.FLabel=F("OPin:");      p.WHandle=JOIN(ONEPIN); p.MinE=44; p.Max=46; break; 
       }
       break;
@@ -240,7 +250,7 @@ const _UIParams& LOnePinDev::UIParams(bool startTitle) {
 // LAnalogInDevice
 //-------------------------------------------------------------------------------------------------
 LAnalogInDev::LAnalogInDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
-: LDeviceI(_bfSetgs,_devUID,_devType) {
+: LDeviceI(DTANAIN,_bfSetgs,_devUID,_devType) {
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTANAIN) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LAnalogInDev::LAnalogInDev bf already defined\n")) return;}
@@ -310,14 +320,14 @@ const _UIParams& LAnalogInDev::UIParams(bool startTitle) {
   _UIParams& p = (param={});
   if(startTitle) UICnt=0;
   switch(UICnt) {
-    case 0:p.FLabel=F("Analog In");  p.DataType=SCRTITLE; p.WHandle=SCRTITLE_WHSHOWSCALE; break;
+    case 0:p.FLabel=F("Analog In");  p.DataType=SCRTITLE; p.WHandle=TITLEWHSCALE; break;
     case 1:p.FLabel=F("IPin A");     p.WHandle=JOIN(ONEPIN); break;
     case 2:p.FLabel=F("PullUp:");    p.WHandle=JOIN(AINPINPULLUP);            p.DataType=ENUMLBL; break;
-    case 3:p.FLabel=F("No");         p.WHandle=JOIN(AINPINPULLUP); p.MinE=0;  p.DataType=ENUMENTRY; break;
-    case 4:p.FLabel=F("Yes");        p.WHandle=JOIN(AINPINPULLUP); p.MinE=1;  p.DataType=ENUMENTRY;break;
-    case 5:p.FLabel=F("ROffset:");   p.WHandle=JOIN(AINROFFSET);   p.MinE=-1023;p.Max=1023; p.DataType=TSINT+TDEC+TSETPD; break;
-    case 6:p.FLabel=F("Mult/1K:");   p.WHandle=JOIN(AINMULT);                               p.DataType=TSINT+TDEC+TSETPD; break;
-    case 7:p.FLabel=F("Samples(x4:");p.WHandle=JOIN(AINSAMPLES);   p.MinE=0;p.Max=7;break;
+    case 3:p.FLabel=F("No");         p.WHandle=JOIN(AINPINPULLUP);p.MinE=0;  p.DataType=ENUMENTRY; break;
+    case 4:p.FLabel=F("Yes");        p.WHandle=JOIN(AINPINPULLUP);p.MinE=1;  p.DataType=ENUMENTRY;break;
+    case 5:p.FLabel=F("ROffset:");   p.WHandle=JOIN(AINROFFSET);  p.MinE=BFMIN(ANAINBF,AINROFFSET);p.Max=BFMAX(ANAINBF,AINROFFSET); p.DataType=TSINT+TDEC+TSETPD; break;
+    case 6:p.FLabel=F("Mult/1K:");   p.WHandle=JOIN(AINMULT);     p.MinE=BFMIN(ANAINBF,AINMULT);   p.Max=BFMAX(ANAINBF,AINMULT);    p.DataType=TSINT+TDEC+TSETPD; break;
+    case 7:p.FLabel=F("Samples(x4:");p.WHandle=JOIN(AINSAMPLES);  p.MinE=BFMIN(ANAINBF,AINSAMPLES);p.Max=BFMAX(ANAINBF,AINSAMPLES); break;
   }
   UICnt++;
   return p; 
@@ -326,7 +336,7 @@ const _UIParams& LAnalogInDev::UIParams(bool startTitle) {
 // LSonarDev
 //-------------------------------------------------------------------------------------------------
 LSonarDev::LSonarDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
-: LDeviceI(_bfSetgs,_devUID,_devType) { 
+: LDeviceI(DTSONAR,_bfSetgs,_devUID,_devType) { 
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTSONAR) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LSonarDev::LSonarDev bf already defined\n")) return;}
@@ -430,7 +440,7 @@ const _UIParams& LSonarDev::UIParams(bool startTitle) {
   switch(devType) {
     case DT_TESONAR:
       switch(UICnt) {
-        case 0: p.FLabel=F("Sonar Dist");p.DataType=SCRTITLE; p.WHandle=SCRTITLE_WHSHOWSCALE; break;
+        case 0: p.FLabel=F("Sonar Dist");p.DataType=SCRTITLE; p.WHandle=TITLEWHSCALE; break;
         case 1: p.FLabel=F("TriPin:");   p.WHandle=JOIN(SNRTPIN); break;
         case 2: p.FLabel=F("ActLow:");   p.WHandle=JOIN(SNRTPINACTLOW); p.DataType=ENUMLBL; break;
         case 3: p.FLabel=F("No");        p.WHandle=JOIN(SNRTPINACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
@@ -462,7 +472,7 @@ const _UIParams& LSonarDev::UIParams(bool startTitle) {
 // LStartStop3W
 //-------------------------------------------------------------------------------------------------
 LStartStop3W::LStartStop3W(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
-: LDeviceI(_bfSetgs,_devUID,_devType) { 
+: LDeviceI(DTS3WIRE,_bfSetgs,_devUID,_devType) { 
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTS3WIRE) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LStartStop3W::LStartStop3W bf already defined\n")) return;}
@@ -596,7 +606,7 @@ const _UIParams& LStartStop3W::UIParams(bool startTitle) {
 // LMathDev
 //-------------------------------------------------------------------------------------------------
 LMathDev::LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool)
-: LDeviceI(_bfSetgs,_devUID,_devType), devPool(_devPool) { 
+: LDeviceI(DTMATH,_bfSetgs,_devUID,_devType), devPool(_devPool) { 
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTMATH) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LMathDev::LMathDev bf already defined\n")) return;}
@@ -629,8 +639,8 @@ bool LMathDev::Valid() {
   bIsValid=false;                     // New settings default invalid till check complete.
   
   // Check devUID, dataDef & Un-Reserve all last used Pin Numbers.
-  if(devUID==BNONE) {DBHERROR(("LMathDev::::Valid devUID==BNONE\n")) return false;}
-  if(!bfSetgs.dataDef(DTMATH,devUID)) {DBHERROR(("LMathDev::::Valid !bfSetgs.dataDef(DTMATH,devUID)\n")) return false;}
+  if(devUID==BNONE) {DBHERROR(("LMathDev::Valid devUID==BNONE\n")) return false;}
+  if(!bfSetgs.dataDef(DTMATH,devUID)) {DBHERROR(("LMathDev::Valid !bfSetgs.dataDef(DTMATH,devUID)\n")) return false;}
 
   IN1devUID =bfSetgs.get(devUID, MATHDEVIN1);
   IN2devUID =bfSetgs.get(devUID, MATHDEVIN2);
@@ -662,11 +672,11 @@ const _UIParams& LMathDev::UIParams(bool startTitle) {
   _UIParams& p = (param={});
   if(startTitle) UICnt=0;
   switch(UICnt) {
-    case 0: p.FLabel=F("Math"); p.DataType=SCRTITLE; break;
+    case 0: p.FLabel=F("Math"); p.WHandle=TITLEWHSCALE;    p.DataType=SCRTITLE; break;
     case 1: p.FLabel=F("IN1:"); p.WHandle=JOIN(MATHDEVIN1);p.DataType=ENUMDEVS; break;
     case 2: p.FLabel=F("IN2:"); p.WHandle=JOIN(MATHDEVIN2);p.DataType=ENUMDEVS; break;
     case 3: p.FLabel=F("Oper:");p.WHandle=JOIN(MATHOPER);  p.DataType=ENUMLBL; break;
-    case 4: p.FLabel=F("+");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_ADD;  p.DataType=ENUMENTRY; break;
+    case 4: p.FLabel=F("+");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_ADD;      p.DataType=ENUMENTRY; break;
     case 5: p.FLabel=F("-");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_SUBTRACT; p.DataType=ENUMENTRY;break;    
     case 6: p.FLabel=F("x");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_MULTIPLY; p.DataType=ENUMENTRY; break;
     case 7: p.FLabel=F("/");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_DIVIDE;   p.DataType=ENUMENTRY;break; 
@@ -681,49 +691,101 @@ const _UIParams& LMathDev::UIParams(bool startTitle) {
 // LSetPoint
 //-------------------------------------------------------------------------------------------------
 LSetPoint::LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool)
-: LDeviceI(_bfSetgs,_devUID,_devType), devPool(_devPool) { 
+: LDeviceI(DTSETPT,_bfSetgs,_devUID,_devType), devPool(_devPool) { 
+  uint8_t bfDataType = bfSetgs.dataDef(_devUID);
+  if(bfDataType==DTSETPT) return; // previous settings exist
+  if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LSetPoint::LSetPoint bf already defined\n")) return;}
+  // New Settings, set defaults
+  if(!bfSetgs.dataDef(DTSETPT,_devUID)) {
+    DBHAERROR((_devUID),("LSetPoint::LSetPoint !bfSetgs.dataDef(DTSETPT,_devUID) bf un-defined, memory or limit breach\n")) return;}
+  bfSetgs.set(_devUID,SETPTINDEV,BNONE);
+  bfSetgs.set(_devUID,SETPTOUTNODE,BNONE);
+  bfSetgs.set(_devUID,SETPTOUTDEV,BNONE);
+  bfSetgs.set(_devUID,SETPT,0);
+  bfSetgs.set(_devUID,SETPTCTRL,0);
+  bfSetgs.set(_devUID,SETPTTOL,0);
+  bfSetgs.set(_devUID,SETPTTIME,0);
+  bfSetgs.set(_devUID,SETPTBELOWDO,SETPTDO_NONE);
+  bfSetgs.set(_devUID,SETPTABOVEDO,SETPTDO_NONE);
 }
 uint16_t LSetPoint::Value() {
+  if(!Valid()) return 0;
+  if(!bfSetgs.dataDef(INdevbfDT)) {DBHERROR(("LSetPoint::Value !bfSetgs.dataDef(INdevbfDT) dev was deleted\n")) NewSettings=true;return 0;}
+  uint16_t theSetPoint = bfSetgs.get(devUID, SETPT);
+  bool ControlOn = bfSetgs.get(devUID, SETPTCTRL);
+  int INdevMult = 1, INdevOffset=0;
+  switch(INdevbfDT) {
+    case DT_ANAINPUT: INdevMult=bfSetgs.get(INdevUID,AINMULT); INdevOffset=bfSetgs.get(INdevUID,AINROFFSET); break;
+  }
+  return ((theSetPoint*INdevMult)+INdevOffset << 1) + ControlOn;
+}
+bool LSetPoint::Value(uint16_t _Value) { 
+  if(!Valid()) return false; 
 
 }
 void LSetPoint::Loop() {
+  if(!Valid()) return;
+  if(!bfSetgs.dataDef(INdevbfDT)) {DBHERROR(("LSetPoint::Value !bfSetgs.dataDef(INdevbfDT) dev was deleted\n")) NewSettings=true;return 0;}
+  int INdevMult = 1, INdevOffset=0;
+  switch(INdevbfDT) {
+    case DT_ANAINPUT: INdevMult=bfSetgs.get(INdevUID,AINMULT); INdevOffset=bfSetgs.get(INdevUID,AINROFFSET); break;
+  }
 
+}
+bool LSetPoint::Valid() {
+  if(!NewSettings) return bIsValid;   // If no new settings were set return IsValid State.
+  NewSettings=false;                  // Mark these settings as checked by below.
+  bIsValid=false;                     // New settings default invalid till check complete.
+  
+  // Check devUID, dataDef
+  if(devUID==BNONE) {DBHERROR(("LSetPoint::Valid devUID==BNONE\n")) return false;}
+  if(!bfSetgs.dataDef(SETPTBF,devUID)) {DBHERROR(("LSetPoint::Valid !bfSetgs.dataDef(SETPTBF,devUID)\n")) return false;}
+
+  INdevUID =bfSetgs.get(devUID, SETPTINDEV);
+  
+  INpoolIdx=BNONE;
+  if(INdevUID==devUID){DBHERROR(("LSetPoint::Valid INdevUID==devUID\n")) return false;}
+  if(devPool==nullptr) {DBHERROR(("LSetPoint::Valid devPool==nullptr\n")) return false;}
+  if(INdevUID==BNONE) return false;
+  for(uint8_t devi=0;devi<MAXDEVICES;devi++) { 
+    if(devPool[devi]==nullptr) continue;
+    if(devPool[devi]->DevUID()==INdevUID) {INpoolIdx=devi; bfDT=devPool[devi]->bfDataType; break;}
+  }
+  if(INpoolIdx==BNONE) {DBHERROR(("LSetPoint::Valid INpoolIdx==BNONE\n")) return false;}
+
+  bIsValid=true;
+  return bIsValid;
 }
 const _UIParams& LSetPoint::UIParams(bool startTitle = false) {
   _UIParams& p = (param={});
   if(startTitle) UICnt=0;
   switch(UICnt) {
-    case 0: p.FLabel=F("SetPoint"); p.DataType=SCRTITLE;  p.WHandle=TITLEWHACCESS+TITLEWHSCALE+TITLEWHSETPTSETBL;break;
-    case 1: p.FLabel=F("InDev:");   p.DataType=ENUMDEVS;  p.WHandle=JOIN(SETPTINDEV);break;
-    case 2: p.FLabel=F("OutNode:"); p.DataType=ENUMNODES; p.WHandle=JOIN(SETPTOUTNODE);break;
-    case 3: p.FLabel=F("OutDev:");  p.DataType=ENUMDEVS;  p.WHandle=JOIN(SETPTOUTDEV);break;
-    case 4: p.FLabel=F("SetPoint:");                      p.WHandle=JOIN(SETPT);break;
-    case 5: p.FLabel=F("Settable:");p.DataType=ATTRSETBL; p.WHandle=JOIN(SETPTAUTO)
-    case 4: p.FLabel=F("SetPTol:");                       p.WHandle=JOIN(SETPTTOL);break;
-    case 5: p.FLabel=F("TimeTol:"); p.DataType=TIMEENUMS; p.WHandle=JOIN(SETPTTIME); break;
-    case 6: p.FLabel=F("BelowDo:"); p.DataType=ENUMLBL;   p.WHandle=JOIN(SETPTBELOWDO);break;
-    case 7: p.FLabel=F("None");     p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_NONE;break;
-    case 8: p.FLabel=F("On");       p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_ON;break;
-    case 9: p.FLabel=F("Off");      p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_OFF;break;
-    case 10:p.FLabel=F("Incr");     p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_INCR;break;
-    case 11:p.FLabel=F("Decr");     p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_DECR;break;
-    case 12:p.FLabel=F("Alarm");    p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_ALRM;break;
-    case 13:p.FLabel=F("IncrByOff");p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_INCRBYOFF;break;
-    case 14:p.FLabel=F("DecrByOff");p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTBELOWDO);p.MinE=SETPTDO_DECRBYOFF;break;
-    case 15:p.FLabel=F("AboveDo:"); p.DataType=ENUMLBL;   p.WHandle=JOIN(SETPTABOVEDO);break;
-    case 16:p.FLabel=F("None");     p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_NONE;break;
-    case 17:p.FLabel=F("On");       p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_ON;break;
-    case 18:p.FLabel=F("Off");      p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_OFF;break;
-    case 19:p.FLabel=F("Incr");     p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_INCR;break;
-    case 20:p.FLabel=F("Decr");     p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_DECR;break;
-    case 21:p.FLabel=F("Alarm");    p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_ALRM;break;
-    case 22:p.FLabel=F("IncrByOff");p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_INCRBYOFF;break;
-    case 23:p.FLabel=F("DecrByOff");p.DataType=ENUMENTRY; p.WHandle=JOIN(SETPTABOVEDO);p.MinE=SETPTDO_DECRBYOFF;break;
+    case 0: p.FLabel=F("SetPoint"); p.WHandle=TITLEWHSCALE+TITLEWHSETPTSETBL; p.DataType=SCRTITLE;  break;
+    case 1: p.FLabel=F("InDev:");   p.WHandle=JOIN(SETPTINDEV);  p.MinE=BFMIN(SETPTBF,SETPTINDEV);  p.Max=BFMAX(SETPTBF,SETPTINDEV);p.DataType=ENUMDEVS;  break;
+    case 2: p.FLabel=F("OutNode:"); p.WHandle=JOIN(SETPTOUTNODE);p.MinE=BFMIN(SETPTBF,SETPTOUTNODE);p.Max=BFMAX(SETPTBF,SETPTOUTNODE);p.DataType=ENUMNODES; break;
+    case 3: p.FLabel=F("OutDev:");  p.WHandle=JOIN(SETPTOUTDEV); p.MinE=BFMIN(SETPTBF,SETPTOUTDEV); p.Max=BFMAX(SETPTBF,SETPTOUTDEV);p.DataType=ENUMDEVS;  break;
+    case 4: p.FLabel=F("SetPoint:");p.WHandle=JOIN(SETPT);       p.MinE=BFMIN(SETPTBF,SETPT);       p.Max=BFMAX(SETPTBF,SETPT);break;
+    case 5: p.FLabel=F("SetPTol:"); p.WHandle=JOIN(SETPTTOL);    p.MinE=BFMIN(SETPTBF,SETPTTOL);    p.Max=BFMAX(SETPTBF,SETPTTOL);break;
+    case 6: p.FLabel=F("TimeTol:"); p.WHandle=JOIN(SETPTTIME);   p.DataType=TIMEENUMS; break;
+    case 7: p.FLabel=F("BelowDo:"); p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMLBL;   break;
+    case 8: p.FLabel=F("None");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
+    case 9: p.FLabel=F("On");       p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
+    case 10:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
+    case 11:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
+    case 12:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
+    case 13:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
+    case 14:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
+    case 15:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
+    case 16:p.FLabel=F("AboveDo:"); p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMLBL;   break;
+    case 17:p.FLabel=F("None");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
+    case 18:p.FLabel=F("On");       p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
+    case 19:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
+    case 20:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
+    case 21:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
+    case 22:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
+    case 23:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
+    case 24:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
   }
   UICnt++;
   return p;
-}
-
-bool LSetPoint::Valid() {
-
 }

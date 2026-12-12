@@ -52,11 +52,11 @@ class DITImplement : public DITSEngine {
     }
     
     LDevices& LDev;
-    uint8_t RNodeValsNodeIdx = 0; // Remote Device Values Buffer
-    uint8_t RdevUID[MAXREMVALS] = {0};
-    uint16_t RdevVal[MAXREMVALS] = {0};
-    uint8_t RNodeValsMaxIdx = 0;        // Loop Check for Remote Dev Values
-    uint8_t DitUpdateOnNode = 0;        // Loop Check for DITUpdates
+    uint8_t   RNodeValsNodeIdx = 0; // Remote Device Values Buffer
+    uint8_t   RdevUID[MAXREMVALS] = {0};
+    uint16_t  RdevVal[MAXREMVALS] = {0};
+    uint8_t   RNodeValsMaxIdx = 0;        // Loop Check for Remote Dev Values
+    uint8_t   DitUpdateOnNode = 0;        // Loop Check for DITUpdates
 
     void LoadDevices() {
       DITSEngine::DeviceDIT dev = this->Device();

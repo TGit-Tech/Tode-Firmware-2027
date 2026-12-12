@@ -14,14 +14,44 @@ static const uint16_t TimeframeTolerance[32] PROGMEM = {
   9183, 11887, 15387, 19918, 25782,
   33373, 43200
 };
+static const char TF0[] PROGMEM = "0s";
+static const char TF1[] PROGMEM = "2s";
+static const char TF2[] PROGMEM = "4s";
+static const char TF3[] PROGMEM = "6s";
+static const char TF4[] PROGMEM = "8s";
+static const char TF5[] PROGMEM = "12s";
+static const char TF6[] PROGMEM = "20s";
+static const char TF7[] PROGMEM = "30s";
+static const char TF8[] PROGMEM = "48s";
+static const char TF9[] PROGMEM = "1m";
+static const char TF10[] PROGMEM = "2m";
+static const char TF11[] PROGMEM = "3m";
+static const char TF12[] PROGMEM = "5m";
+static const char TF13[] PROGMEM = "8m";
+static const char TF14[] PROGMEM = "12m";
+static const char TF15[] PROGMEM = "19m";
+static const char TF16[] PROGMEM = "30m";
+static const char TF17[] PROGMEM = "39m";
+static const char TF18[] PROGMEM = "50m";
+static const char TF19[] PROGMEM = "1h05";
+static const char TF20[] PROGMEM = "1h25";
+static const char TF21[] PROGMEM = "1h50";
+static const char TF22[] PROGMEM = "2h20";
+static const char TF23[] PROGMEM = "3h05";
+static const char TF24[] PROGMEM = "3h55";
+static const char TF25[] PROGMEM = "5h05";
+static const char TF26[] PROGMEM = "6h35";
+static const char TF27[] PROGMEM = "8h35";
+static const char TF28[] PROGMEM = "11h05";
+static const char TF29[] PROGMEM = "14h20";
+static const char TF30[] PROGMEM = "18h30";
+static const char TF31[] PROGMEM = "24h";
+
 static const char* const TimeframeToleranceStr[32] PROGMEM = {
-  "0s", "2s", "4s", "6s", "8s",
-  "12s", "20s", "30s", "48s", "1m",
-  "2m", "3m", "5m", "8m", "12m",
-  "19m", "30m", "39m", "50m", "1h05",
-  "1h25", "1h50", "2h20", "3h05", "3h55",
-  "5h05", "6h35", "8h35", "11h05", "14h20",
-  "18h30", "24h"
+  TF0, TF1, TF2, TF3, TF4, TF5, TF6, TF7,
+  TF8, TF9, TF10, TF11, TF12, TF13, TF14, TF15,
+  TF16, TF17, TF18, TF19, TF20, TF21, TF22, TF23,
+  TF24, TF25, TF26, TF27, TF28, TF29, TF30, TF31
 };
 //return uint32_t(pgm_read_word(&TimeframeTolerance[enumNo])) * 2000;
 //-------------------------------------------------------------------------------------------------
@@ -51,24 +81,23 @@ void DeviceEdit::DisplayScreen() {
   NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel,WHTITLE);row++;
 
   // Name
-  NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Name:"));
+  NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Name="));
   NewWCharVal (row+1,TFT_COL_X(5), TFT_ROW_Y(row), Dits.DITNameChar, true, WHDEVNAME);row++;
     gotValue(NSDEVICEEDIT, WHDEVNAME, tmpDITName);
   
-  // DevAttr (Remote Access)
-  if(p.WHandle & TITLEWHACCESS) {
-  NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Access:"));
-  NewWEnumVal (row+1,TFT_COL_X(7), TFT_ROW_Y(row), true, WHACCESS);row++;
-    AddEnum(WHACCESS,DRO,F("RO"));      // DRO-DRWSS defined in rf_dits.h
+  // Every Device needs RAccess assigned.
+  NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("RAccess="));
+  NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHACCESS);row++;
+    AddEnum(WHACCESS,DRO,F("RO"));      // DRO-DNONE defined in rf_dits.h
     AddEnum(WHACCESS,DRW,F("RW"));
-    AddEnum(WHACCESS,DLWRO,F("LWRO"));
     AddEnum(WHACCESS,DRWSS,F("RWSS"));
+    AddEnum(WHACCESS,DNONE,F("NONE"));
     gotValue(NSDEVICEEDIT, WHACCESS, devAttr & DACCESSMSK);
-  }
+
   // DevAttr (Display Scale)
   if(p.WHandle & TITLEWHSCALE) {
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Scale:"));
-    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHSCALE);row++;
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Scale="));
+    NewWEnumVal (row+1,TFT_COL_X(6), TFT_ROW_Y(row), true, WHSCALE);row++;
       AddEnum(WHSCALE,DSCALE1,F("1"));    // DSCALE1-DSCALE1000 defined in rf_dits.h
       AddEnum(WHSCALE,DSCALE10,F("10"));
       AddEnum(WHSCALE,DSCALE100,F("100"));
@@ -77,18 +106,19 @@ void DeviceEdit::DisplayScreen() {
   }
   // DevAttr (SetPoint Settable)
   if(p.WHandle & TITLEWHSETPTSETBL) {
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("SPTSettable:"));
-    NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHSPTSETBL);row++;
+    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("StPtSetable="));
+    NewWEnumVal (row+1,TFT_COL_X(12), TFT_ROW_Y(row), true, WHSPTSETBL);row++;
       AddEnum(WHSPTSETBL,0,F("No"));          // DVARBIT3 for SPTSettable
       AddEnum(WHSPTSETBL,DVARBIT3,F("Yes"));
       gotValue(NSDEVICEEDIT, WHSPTSETBL, devAttr & DVARBIT3);
   }
-  while(true) {
+  // Past SCRTITLE
+  while(row < TFT_ROWS - 1) {
     p = theDevice->UIParams();
     if(p.FLabel==nullptr) break;
     if(p.DataType==ENUMLBL) {
       NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
-      NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, p.WHandle);row++;
+      NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       gotValue(NSDEVICEEDIT,p.WHandle,Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
     
     } else if(p.DataType==ENUMENTRY) {
@@ -96,6 +126,7 @@ void DeviceEdit::DisplayScreen() {
     
     } else if(p.DataType==ENUMNODES) {
       NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
+      NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       DITSEngine::NodeDIT node = Dits.Node();
       while(node.Next()) {
         if(node.NodeIdx()==0) continue;
@@ -106,6 +137,7 @@ void DeviceEdit::DisplayScreen() {
       gotValue(NSDEVICEEDIT,p.WHandle,Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
     } else if(p.DataType==ENUMDEVS) {
       NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
+      NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       DITSEngine::DeviceDIT dev = Dits.Device();
       while (dev.Next(THISNODE)) {          // Update Delete Device Enum List
         dev.DGetName(tmpDITName);
@@ -115,6 +147,7 @@ void DeviceEdit::DisplayScreen() {
       gotValue(NSDEVICEEDIT,p.WHandle,Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
     } else if (p.DataType==TIMEENUMS) {
       NewWFLabel(0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
+      NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       for(uint8_t i=0; i<32; i++) {
         AddEnum(p.WHandle,
           pgm_read_word(&TimeframeTolerance[i]),

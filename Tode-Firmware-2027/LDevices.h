@@ -13,23 +13,21 @@
 
 #include "Config.h"
 #include <BitFields.h>
-//#include <rf_dits.h>
-#include <TGTWidgets.h> // For VDataType defines only
+#include <TGTWidgets.h> // For VDataType defines only (i.e. TBYTE+TSETPD)
 
 #define BNONE 0xFF
 #define INONE 0xFFFF
+#define MAXDEVICES    40  // Container LDeviceI[MAXDEVICES] Pool
 
 // Used in UIParams as VDataType additions
 #define SCRTITLE   0b00000001       // VDataType for UIParams, WH always WHTITLE
-#define   TITLEWHACCESS     0b0000000000000001  // On SCRTITLE only a WH-Flag to show devAttr Access
-#define   TITLEWHSCALE      0b0000000000000010  // On SCRTITLE only a WH-Flag to show devAttr Scale
-#define   TITLEWHSETPTSETBL 0b0000000000000100  // On SCRTITLE only a WH-Flag to show SetPoint Settable
+#define   TITLEWHSCALE      0b0000000000000001  // On SCRTITLE only a WH-Flag to show devAttr Scale
+#define   TITLEWHSETPTSETBL 0b0000000000000010  // On SCRTITLE only a WH-Flag to show SetPoint Settable
 #define ENUMLBL    0b00000010       // Bit 1 VDataType for UIParams
 #define ENUMENTRY  0b00000011       // Bit 0 VDataType for UIParams
 #define ENUMNODES  0b00000100       // Enum all Nodes
 #define ENUMDEVS   0b00000101       // Enum all devices
 #define TIMEENUMS  0b00000110       // Time Frame Tolerance Enums
-#define MAXDEVICES    40  // Container LDeviceI[MAXDEVICES] Pool
 
 // Board Charactersitics; used in dev.Valid()
 #define DIGPINRNGMIN  18  // Valid Digital Pin Range Start
@@ -45,8 +43,9 @@
 
 constexpr uint8_t DT_NOTSET =       0x7F;
 //-------------------------------------------------------------------------------------------
-// Supported Device Types(DT_)
-// with their BitField(bf) Settings(Setgs) Data-Types(DT); range(0-29) set in BitFields.h
+// Supported Device Types(DT_XXX)
+// with their BitField(bf) Settings(Setgs) Data-Types(DTXXX); range(0-29) set in BitFields.h
+// initialized in LDevices constructor i.e. _bfSetgs.defineDataType(DTONEPIN,ONEPINBF)
 //vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 constexpr uint8_t     DT_ONOFFOUT   = 0x7E; ///< On/Off Switching Device
 constexpr uint8_t     DT_ONOFFIN    = 0x7D; ///< On/Off Reading Device
@@ -93,35 +92,6 @@ constexpr int         ANAINBF[] = {4,1,-16,-11,3};
 #define AINROFFSET    DTANAIN,3 // fieldIdx 3, 11b(+-1023),   Raw Read Offset
 #define AINSAMPLES    DTANAIN,4 // fieldIdx 4, 3b(0-7),       4x Samples (0, 4, 8, 12, 16, 20, 24, 28) per 250ms@28 = 7sec window.
 //vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-constexpr uint8_t     DT_DLSETPOINT =   0x76;    ///< Dev Logic - Setpoint Control Boundary
-                                // 0,1,2,_3_,4,_5_,6,7,8
-constexpr int         SETPTBF[] = {8,8,8,-11,1,-11,5,3,3};
-#define DTSETPT       4         ///< Setpoint bf data-type
-#define SETPTINDEV    DTSETPT,0 ///< fieldIdx 0, 8b(0-254),   Input Device UID
-#define SETPTOUTNODE  DTSETPT,1 ///< fieldIdx 1, 8b(0-254),   Output NodeIdx
-#define SETPTOUTDEV   DTSETPT,2 ///< fieldIdx 2, 8b(0-254),   Output Device UID
-#define SETPT         DTSETPT,3 ///< fieldIdx 3, 11b(+-1024), The Raw Setpoint  (RF packet Bits(1-15) i.e. >>1 for value)
-#define SETPTAUTO     DTSETPT,4 ///< fieldIdx 4, 1b(0-1),     Automation On/Off (RF packet Bit(0))
-#define SETPTTOL      DTSETPT,5 ///< fieldIdx 5, 11b(+-1024), Setpoint Value Tolerance
-#define SETPTTIME     DTSETPT,6 ///< fieldIdx 6, 5b(0-31),    Enum Timeframe Tolerance
-#define SETPTBELOWDO  DTSETPT,7 ///< fieldIdx 7, 3b(0-7),     Below SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
-#define SETPTABOVEDO  DTSETPT,8 ///< fieldIdx 8, 3b(0-7),     Above SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
-// SetPoint UISettable goes in devAttr
-// - PSI Control: On/Off
-// - PSI SetPoint: 32 (if devAttr flags for it)
-//-----------------------------------------------
-///@defgroup SETPTDO [DT] Setpoint-do enumeration
-///@{
-#define SETPTDO_NONE      0   ///<
-#define SETPTDO_ON        1   ///<
-#define SETPTDO_OFF       2   ///<
-#define SETPTDO_INCR      3   ///<
-#define SETPTDO_DECR      4   ///<
-#define SETPTDO_ALRM      5   ///<
-#define SETPTDO_INCRBYOFF 6   ///<
-#define SETPTDO_DECRBYOFF 7   ///<
-///@}
-//vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 constexpr uint8_t DT_DLMATH =       0x75;    ///< Dev Logic - Compare / Math Device
                                // 0,1,2
 constexpr int         MATHBF[] = {8,8,3};
@@ -140,8 +110,36 @@ constexpr int         MATHBF[] = {8,8,3};
 #define DCLM_COPY       0x05
 #define DCLM_ICOPY      0x06
 ///@}
+//vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+constexpr uint8_t     DT_DLSETPOINT =   0x76;    ///< Dev Logic - Setpoint Control Boundary
+                                // 0,1,2,3_,4,_5,6,7,8
+constexpr int         SETPTBF[] = {8,8,8,10,1,10,5,3,3};
+#define DTSETPT       4         ///< Setpoint bf data-type
+#define SETPTINDEV    DTSETPT,0 ///< fieldIdx 0, 8b(0-254),   Input Device UID
+#define SETPTOUTNODE  DTSETPT,1 ///< fieldIdx 1, 8b(0-254),   Output NodeIdx
+#define SETPTOUTDEV   DTSETPT,2 ///< fieldIdx 2, 8b(0-254),   Output Device UID
+#define SETPT         DTSETPT,3 ///< fieldIdx 3, 10b(0-1023), Raw Setpoint  (RF packet Bits(1-15) i.e. >>1 for value)
+#define SETPTCTRL     DTSETPT,4 ///< fieldIdx 4, 1b(0-1),     Automation Control On/Off (RF packet Bit(0))
+#define SETPTTOL      DTSETPT,5 ///< fieldIdx 5, 10b(0-1023), Raw Setpoint Value Tolerance (+/- variation allowed from setpoint)
+#define SETPTTIME     DTSETPT,6 ///< fieldIdx 6, 5b(0-31),    Enum Timeframe Tolerance (how long out-of-tolerance values are ignored)
+#define SETPTBELOWDO  DTSETPT,7 ///< fieldIdx 7, 3b(0-7),     Below SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
+#define SETPTABOVEDO  DTSETPT,8 ///< fieldIdx 8, 3b(0-7),     Above SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
+// SetPoint UISettable goes in devAttr
+// - PSI Control: On/Off
+// - PSI SetPoint: 32 (if devAttr flags for it)
+//-----------------------------------------------
+///@defgroup SETPTDO [DT] Setpoint-do enumeration
+///@{
+#define SETPTDO_NONE      0   ///<
+#define SETPTDO_ON        1   ///<
+#define SETPTDO_OFF       2   ///<
+#define SETPTDO_INCR      3   ///<
+#define SETPTDO_DECR      4   ///<
+#define SETPTDO_ALRM      5   ///<
+#define SETPTDO_INCRBYOFF 6   ///<
+#define SETPTDO_DECRBYOFF 7   ///<
+///@}
 //^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
 // Struct for passing UIParams to UIDevice, DeviceEdit::DisplayScreen
 struct _UIParams {
   const __FlashStringHelper*  FLabel = nullptr;
@@ -155,16 +153,20 @@ extern _UIParams param;
 // Local Device Interface for all Devices.
 class LDeviceI {
 public:
-  LDeviceI(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
-  : bfSetgs(_bfSetgs), devUID(_devUID), devType(_devType) { }
+  LDeviceI(uint8_t _bfDataType, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
+  : bfDataType(_bfDataType), bfSetgs(_bfSetgs), devUID(_devUID), devType(_devType) { }
   virtual ~LDeviceI() {}
+  
+  const uint8_t     devType;            // 
+  const uint8_t     bfDataType;         // setPoint access to InDev's bfDataType
+  bool              NewSettings = true; // Flag to determine if new settings were assigned
+
   virtual uint16_t  Value() = 0;
   virtual bool      Value(uint16_t _Value) { return false; }
   virtual void      Loop() {}
   virtual uint8_t   DevUID() { return devUID; }
-  const uint8_t     devType;
   virtual const _UIParams&  UIParams(bool startTitle = false) { param={}; return param; }
-  bool              NewSettings = true; // Flag to determine if new settings were assigned
+  
 protected:
   BitFields&  bfSetgs;
   uint8_t     devUID = BNONE;
@@ -172,6 +174,7 @@ protected:
   uint8_t     UICnt = 0;
 };
 //---------------------------------------------------------------------------------------
+// DT_ OnOffIn, OnOffOut, AnalogOut
 class LOnePinDev : public LDeviceI {
 public:
   LOnePinDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
@@ -234,7 +237,6 @@ class LMathDev : public LDeviceI {
 public:
   LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool);
   uint16_t  Value() override;
-  void      Loop() override;
   const _UIParams&  UIParams(bool startTitle = false) override; 
 private:
   bool      Valid();
@@ -250,7 +252,7 @@ public:
   const _UIParams&  UIParams(bool startTitle = false) override; 
 private:
   bool      Valid();
-  uint8_t   IN1devUID = BNONE, IN2devUID = BNONE, MathOper = BNONE, IN1poolIdx=BNONE, IN2poolIdx=BNONE;
+  uint8_t   INdevUID = BNONE, INpoolIdx=BNONE, INdevbfDT=BNONE;
   LDeviceI** devPool = nullptr;
 };
 //---------------------------------------------------------------------------------------
