@@ -5,8 +5,8 @@
 #include "LDevices.h"
 #include <rf_dits.h>
 
-#define WHTITLE       0x0A00    // Std Widget Handler for Title
 #define NSDEVICEEDIT  0x0A06    // Device Setgs Screen
+#define MAXPAGES 2
 
 class DeviceEdit : public TGTScreen {
 public:
@@ -17,11 +17,16 @@ public:
 
   void DisplayScreen();
   uint8_t Navigate(uint8_t _Button) override;
+  void DisplayPage(uint8_t _PageNo);
   
 private:
   DITImplement& Dits;
+  LDeviceI*     theDevice = nullptr;
   const uint8_t devUID;
   uint8_t       devType = BNONE;
   uint8_t       devAttr = 0;
   char*         tmpDITName; // General use array for DIT get Names
+  uint8_t       pgEntryStart[MAXPAGES] = {0};
+  uint8_t       pgEntryEnd[MAXPAGES] = {0};
+  uint8_t       pgCurrent = 0;
 };

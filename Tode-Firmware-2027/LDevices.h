@@ -20,14 +20,16 @@
 #define MAXDEVICES    40  // Container LDeviceI[MAXDEVICES] Pool
 
 // Used in UIParams as VDataType additions
-#define SCRTITLE   0b00000001       // VDataType for UIParams, WH always WHTITLE
-#define   TITLEWHSCALE      0b0000000000000001  // On SCRTITLE only a WH-Flag to show devAttr Scale
-#define   TITLEWHSETPTSETBL 0b0000000000000010  // On SCRTITLE only a WH-Flag to show SetPoint Settable
 #define ENUMLBL    0b00000010       // Bit 1 VDataType for UIParams
 #define ENUMENTRY  0b00000011       // Bit 0 VDataType for UIParams
 #define ENUMNODES  0b00000100       // Enum all Nodes
 #define ENUMDEVS   0b00000101       // Enum all devices
 #define TIMEENUMS  0b00000110       // Time Frame Tolerance Enums
+#define WHTITLE       0x0A00    // Std Widget Handler for Title
+#define WHDEVNAME     0xDC0E
+#define WHACCESS      0xDD00
+#define WHSCALE       0xDD01
+#define WHSPTSETBL    0xDD02
 
 // Board Charactersitics; used in dev.Valid()
 #define DIGPINRNGMIN  18  // Valid Digital Pin Range Start
@@ -165,13 +167,12 @@ public:
   virtual bool      Value(uint16_t _Value) { return false; }
   virtual void      Loop() {}
   virtual uint8_t   DevUID() { return devUID; }
-  virtual const _UIParams&  UIParams(bool startTitle = false) { param={}; return param; }
+  virtual const _UIParams&  UIParams(uint8_t pEntry) { param={}; return param; }
   
 protected:
   BitFields&  bfSetgs;
   uint8_t     devUID = BNONE;
   bool        bIsValid = false;
-  uint8_t     UICnt = 0;
 };
 //---------------------------------------------------------------------------------------
 // DT_ OnOffIn, OnOffOut, AnalogOut
@@ -181,7 +182,7 @@ public:
   ~LOnePinDev();
   uint16_t  Value() override;
   bool      Value(uint16_t _Value) override;
-  const _UIParams&  UIParams(bool reset = false) override;
+  const _UIParams&  UIParams(uint8_t pEntry) override;
 
 private:
   bool      Valid();
@@ -196,7 +197,7 @@ public:
   ~LAnalogInDev();
   uint16_t  Value() override;
   void      Loop() override;
-  const _UIParams&  UIParams(bool startTitle = false) override;
+  const _UIParams&  UIParams(uint8_t pEntry) override;
 private:
   bool      Valid();
   uint16_t* samples = nullptr;
@@ -210,7 +211,7 @@ public:
   ~LSonarDev();
   uint16_t  Value() override;
   void      Loop() override;
-  const _UIParams&  UIParams(bool startTitle = false) override; 
+  const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
   bool      Valid();
   uint16_t* samples = nullptr;
@@ -225,7 +226,7 @@ public:
   uint16_t  Value() override;
   bool      Value(uint16_t _Value) override;
   void      Loop() override;
-  const _UIParams&  UIParams(bool startTitle = false) override; 
+  const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
   bool      Valid();
   bool      StartActLow=false, StopActLow=false, StatusPullUp=false, StatusActLow=false, bRelease=false;
@@ -237,7 +238,7 @@ class LMathDev : public LDeviceI {
 public:
   LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool);
   uint16_t  Value() override;
-  const _UIParams&  UIParams(bool startTitle = false) override; 
+  const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
   bool      Valid();
   uint8_t   IN1devUID = BNONE, IN2devUID = BNONE, MathOper = BNONE, IN1poolIdx=BNONE, IN2poolIdx=BNONE;
@@ -248,8 +249,9 @@ class LSetPoint : public LDeviceI {
 public:
   LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool);
   uint16_t  Value() override;
+  bool      Value(uint16_t _Value) override;
   void      Loop() override;
-  const _UIParams&  UIParams(bool startTitle = false) override; 
+  const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
   bool      Valid();
   uint8_t   INdevUID = BNONE, INpoolIdx=BNONE, INdevbfDT=BNONE;

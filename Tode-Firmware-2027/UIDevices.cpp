@@ -1,9 +1,6 @@
 #include "UIDevices.h"
 
-#define WHDEVNAME     0xDC0E
-#define WHACCESS      0xDD00
-#define WHSCALE       0xDD01
-#define WHSPTSETBL    0xDD02
+
 // Time Frame Tolerances Enums
 static const uint16_t TimeframeTolerance[32] PROGMEM = {
   0, 1, 2, 3, 4,
@@ -59,7 +56,6 @@ static const char* const TimeframeToleranceStr[32] PROGMEM = {
 //-------------------------------------------------------------------------------------------------
 void DeviceEdit::DisplayScreen() {
   if(ScreenDisplayed) {return;} else {ScreenDisplayed=true;}
-  ClearScreen(); uint8_t row=0;
 
   // Load Dit Record to determine devType.
   DITSEngine::DeviceDIT dev = Dits.Device();
@@ -72,51 +68,82 @@ void DeviceEdit::DisplayScreen() {
     }
   }
   if(devType==BNONE) {DBUIAERROR((devUID,HEX),("DeviceEdit::DisplayScreen <devUID> Dit Record not Found!\n")) return;}
-  LDeviceI* theDevice = Dits.LDev.LoadDevice(devUID,devType);
+  theDevice = Dits.LDev.LoadDevice(devUID,devType);
   if(!theDevice) {DBUIAERROR((devUID,HEX),("(devUID)DeviceEdit::DisplayScreen !theDevice\n")) return;}
 
-  _UIParams p = theDevice->UIParams(true);
-  if(p.DataType!=SCRTITLE) {DBUIERROR(("DeviceEdit::DisplayScreen p.DataType!=SCRTITLE\n")) return;}
-  if(p.FLabel==nullptr) {DBUIERROR(("DeviceEdit::DisplayScreen p.FLabel==nullptr\n")) return;}
-  NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel,WHTITLE);row++;
-
-  // Name
-  NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Name="));
-  NewWCharVal (row+1,TFT_COL_X(5), TFT_ROW_Y(row), Dits.DITNameChar, true, WHDEVNAME);row++;
-    gotValue(NSDEVICEEDIT, WHDEVNAME, tmpDITName);
-  
-  // Every Device needs RAccess assigned.
-  NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("RAccess="));
-  NewWEnumVal (row+1,TFT_COL_X(8), TFT_ROW_Y(row), true, WHACCESS);row++;
-    AddEnum(WHACCESS,DRO,F("RO"));      // DRO-DNONE defined in rf_dits.h
-    AddEnum(WHACCESS,DRW,F("RW"));
-    AddEnum(WHACCESS,DRWSS,F("RWSS"));
-    AddEnum(WHACCESS,DNONE,F("NONE"));
-    gotValue(NSDEVICEEDIT, WHACCESS, devAttr & DACCESSMSK);
-
-  // DevAttr (Display Scale)
-  if(p.WHandle & TITLEWHSCALE) {
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("Scale="));
-    NewWEnumVal (row+1,TFT_COL_X(6), TFT_ROW_Y(row), true, WHSCALE);row++;
-      AddEnum(WHSCALE,DSCALE1,F("1"));    // DSCALE1-DSCALE1000 defined in rf_dits.h
-      AddEnum(WHSCALE,DSCALE10,F("10"));
-      AddEnum(WHSCALE,DSCALE100,F("100"));
-      AddEnum(WHSCALE,DSCALE1000,F("1K"));
-      gotValue(NSDEVICEEDIT, WHSCALE, devAttr & DSCALEMSK);
+  // Scan Entries for page boundaries
+  uint8_t Entry = 0, row = 1, pgNo = 0; // Title consumes row 0
+  _UIParams p = theDevice->UIParams(0);
+  pgEntryStart[0]=1;
+  while(true) {
+    Entry++;
+    p = theDevice->UIParams(Entry);
+    if(p.FLabel == nullptr) {pgEntryEnd[pgNo]=Entry-1; break;}
+    if(p.DataType != ENUMENTRY) { row++; }
+    else {
+      while(p.DataType == ENUMENTRY) {
+        Entry++;p = theDevice->UIParams(Entry); // Consume Enum Entries
+        if(p.FLabel == nullptr) {pgEntryEnd[pgNo]=Entry-1; break;}
+      }
+      Entry--;
+    }
+    if(row >= TFT_ROWS) {
+      pgEntryEnd[pgNo] = Entry;
+      if(++pgNo >= MAXPAGES) break;
+      pgEntryStart[pgNo] = Entry + 1;
+      row = 1;
+    }
   }
-  // DevAttr (SetPoint Settable)
-  if(p.WHandle & TITLEWHSETPTSETBL) {
-    NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), F("StPtSetable="));
-    NewWEnumVal (row+1,TFT_COL_X(12), TFT_ROW_Y(row), true, WHSPTSETBL);row++;
-      AddEnum(WHSPTSETBL,0,F("No"));          // DVARBIT3 for SPTSettable
-      AddEnum(WHSPTSETBL,DVARBIT3,F("Yes"));
-      gotValue(NSDEVICEEDIT, WHSPTSETBL, devAttr & DVARBIT3);
-  }
-  // Past SCRTITLE
-  while(row < TFT_ROWS - 1) {
-    p = theDevice->UIParams();
-    if(p.FLabel==nullptr) break;
-    if(p.DataType==ENUMLBL) {
+  // Display first page
+  DisplayPage(pgCurrent);
+}
+void DeviceEdit::DisplayPage(uint8_t _PageNo) {
+  if(_PageNo >= MAXPAGES) return;
+  _UIParams p = theDevice->UIParams(0);
+  if(p.FLabel==nullptr) return;
+  ClearScreen(); uint8_t row=0;
+
+  // Every page gets a title
+  if(p.WHandle!=WHTITLE) {DBUIERROR(("DeviceEdit::DisplayPage UIParams(0)!=WHTITLE")) return;}
+  NewWFLabel  (row+1,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel,p.WHandle);row++;
+
+  for(uint8_t Entry=pgEntryStart[_PageNo]; Entry<=pgEntryEnd[_PageNo]; Entry++) {
+    p = theDevice->UIParams(Entry);
+    if(p.FLabel==nullptr) break;    // just a double check
+    
+    // Static p.WHandle's
+    if(p.WHandle==WHDEVNAME) {
+      NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
+      NewWCharVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), Dits.DITNameChar, true, p.WHandle);row++;
+        gotValue(NSDEVICEEDIT, p.WHandle, tmpDITName);
+    
+    } else if(p.WHandle==WHACCESS) {
+      NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
+      NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
+        AddEnum(p.WHandle,DRO,F("RO"));      // DRO-DNONE defined in rf_dits.h
+        AddEnum(p.WHandle,DRW,F("RW"));
+        AddEnum(p.WHandle,DRWSS,F("RWSS"));
+        AddEnum(p.WHandle,DNONE,F("NONE"));
+          gotValue(NSDEVICEEDIT, p.WHandle, devAttr & DACCESSMSK);
+    
+    } else if(p.WHandle==WHSCALE) {
+      NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
+      NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
+        AddEnum(p.WHandle,DSCALE1,F("1"));    // DSCALE1-DSCALE1000 defined in rf_dits.h
+        AddEnum(p.WHandle,DSCALE10,F("10"));
+        AddEnum(p.WHandle,DSCALE100,F("100"));
+        AddEnum(p.WHandle,DSCALE1000,F("1K"));
+          gotValue(NSDEVICEEDIT, p.WHandle, devAttr & DSCALEMSK);
+    
+    } else if(p.WHandle==WHSPTSETBL) { // SetPoint Settable
+      NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
+      NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
+        AddEnum(p.WHandle,0,F("No"));          // DVARBIT3 for SPTSettable
+        AddEnum(p.WHandle,DVARBIT3,F("Yes"));
+          gotValue(NSDEVICEEDIT, p.WHandle, devAttr & DVARBIT3);
+    
+    // Non-Static p.DataType Enum Handling
+    } else if(p.DataType==ENUMLBL) {
       NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
       NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       gotValue(NSDEVICEEDIT,p.WHandle,Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
@@ -135,6 +162,7 @@ void DeviceEdit::DisplayScreen() {
       }
       AddEnum(p.WHandle,0xFF,"NONE");
       gotValue(NSDEVICEEDIT,p.WHandle,Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
+    
     } else if(p.DataType==ENUMDEVS) {
       NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
       NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
@@ -145,6 +173,7 @@ void DeviceEdit::DisplayScreen() {
       }
       AddEnum(p.WHandle,0xFF,"NONE");
       gotValue(NSDEVICEEDIT,p.WHandle,Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
+    
     } else if (p.DataType==TIMEENUMS) {
       NewWFLabel(0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
       NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
@@ -155,17 +184,35 @@ void DeviceEdit::DisplayScreen() {
       }
       gotValue(NSDEVICEEDIT,p.WHandle,
         Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
+    
+    // Non-Enum Value Handling
     } else {
       NewWFLabel(0,    TFT_COL_X(0),  TFT_ROW_Y(row),p.FLabel);
       NewWNumVal(row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)),TFT_ROW_Y(row),p.DataType,p.WHandle,p.MinE,p.Max);row++;
       gotValue(NSDEVICEEDIT,p.WHandle,Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));
     }
   }
+  if(_PageNo!=0) Navigate(NAVKEYDOWN);
 }
+
 uint8_t DeviceEdit::Navigate(uint8_t _Button) {
   uint8_t RtnNavKey = OnScreenNavigate(_Button);
   DBUIAENTER((RtnNavKey,HEX),("DeviceEdit::Navigate (RtnNavKey)\n"))
 
+  if(SelectedWHandleUID()!=WHTITLE) {
+    if(RtnNavKey==NAVKEYRIGHT) {
+      if(pgCurrent+1<MAXPAGES && pgEntryStart[pgCurrent+1]!=0 && pgEntryEnd[pgCurrent+1]!=0) {
+        pgCurrent++; DisplayPage(pgCurrent);
+        return NAVKEYNONE;
+      }
+    }
+    if(RtnNavKey==NAVKEYLEFT){
+      if(pgCurrent>0 && pgEntryStart[pgCurrent-1]!=0 && pgEntryEnd[pgCurrent-1]!=0) {
+        pgCurrent--; DisplayPage(pgCurrent);
+        return NAVKEYNONE;
+      }
+    }
+  }
   if(RtnNavKey==NAVSETVAL) {
     //UpdateThisNodeDevice(byte _devUID, byte _devAttr, const char* name = nullptr)
     if(SelectedWHandleUID()==WHDEVNAME) {Dits.UpdateThisNodeDevice(devUID,devAttr,tmpDITName);}

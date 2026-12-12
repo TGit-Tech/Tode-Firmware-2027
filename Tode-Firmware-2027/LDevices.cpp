@@ -214,36 +214,41 @@ bool LOnePinDev::Valid() {
   bIsValid=true;
   return bIsValid; 
 }
-const _UIParams& LOnePinDev::UIParams(bool startTitle) { 
+const _UIParams& LOnePinDev::UIParams(uint8_t pEntry) { 
   _UIParams& p = (param={});
-  if(startTitle) UICnt=0;
   switch(devType) {
     case DT_ONOFFOUT:
-      switch(UICnt) {
-        case 0:p.FLabel=F("On/Off Out");  p.DataType=SCRTITLE; break;
-        case 1:p.FLabel=F("OPin:");       p.WHandle=JOIN(ONEPIN); break;
-        case 2:p.FLabel=F("ActLow:");     p.WHandle=JOIN(ONEPINACTLOW); p.DataType=ENUMLBL; break;
-        case 3:p.FLabel=F("No");          p.WHandle=JOIN(ONEPINACTLOW); p.MinE=0; p.DataType=ENUMENTRY; break;
-        case 4:p.FLabel=F("Yes");         p.WHandle=JOIN(ONEPINACTLOW); p.MinE=1; p.DataType=ENUMENTRY;break;
+      switch(pEntry) {
+        case 0: p.FLabel=F("On/Off Out");p.WHandle=WHTITLE; break;
+        case 1: p.FLabel=F("Name=");     p.WHandle=WHDEVNAME; break;
+        case 2: p.FLabel=F("RAccess=");  p.WHandle=WHACCESS; break;
+        case 3: p.FLabel=F("OPin:");     p.WHandle=JOIN(ONEPIN); break;
+        case 4: p.FLabel=F("ActLow:");   p.WHandle=JOIN(ONEPINACTLOW); p.DataType=ENUMLBL; break;
+        case 5: p.FLabel=F("No");        p.WHandle=JOIN(ONEPINACTLOW); p.MinE=0; p.DataType=ENUMENTRY; break;
+        case 6: p.FLabel=F("Yes");       p.WHandle=JOIN(ONEPINACTLOW); p.MinE=1; p.DataType=ENUMENTRY;break;
       }
       break;
     case DT_ONOFFIN:
-      switch(UICnt) {
-        case 0:p.FLabel=F("On/Off In");p.DataType=SCRTITLE; break;
-        case 1:p.FLabel=F("IPin:");    p.WHandle=JOIN(ONEPIN);       p.Max=15; break;
-        case 2:p.FLabel=F("PullUp:");  p.WHandle=JOIN(ONEPINPULLUP); p.DataType=ENUMLBL; break; 
-        case 3:p.FLabel=F("No");       p.WHandle=JOIN(ONEPINPULLUP); p.MinE=0; p.DataType=ENUMENTRY; break;
-        case 4:p.FLabel=F("Yes");      p.WHandle=JOIN(ONEPINPULLUP); p.MinE=1; p.DataType=ENUMENTRY; break;
+      switch(pEntry) {
+        case 0: p.FLabel=F("On/Off In");p.WHandle=WHTITLE; break;
+        case 1: p.FLabel=F("Name=");    p.WHandle=WHDEVNAME; break;
+        case 2: p.FLabel=F("RAccess="); p.WHandle=WHACCESS; break;
+        case 3: p.FLabel=F("IPin:");    p.WHandle=JOIN(ONEPIN);       p.Max=15; break;
+        case 4: p.FLabel=F("PullUp:");  p.WHandle=JOIN(ONEPINPULLUP); p.DataType=ENUMLBL; break; 
+        case 5: p.FLabel=F("No");       p.WHandle=JOIN(ONEPINPULLUP); p.MinE=0; p.DataType=ENUMENTRY; break;
+        case 6: p.FLabel=F("Yes");      p.WHandle=JOIN(ONEPINPULLUP); p.MinE=1; p.DataType=ENUMENTRY; break;
       }
       break;
     case DT_ANAOUTPUT:
-      switch(UICnt) {
-        case 0: p.FLabel=F("Analog Out"); p.DataType=SCRTITLE; p.WHandle=TITLEWHSCALE; break;
-        case 1: p.FLabel=F("OPin:");      p.WHandle=JOIN(ONEPIN); p.MinE=44; p.Max=46; break; 
+      switch(pEntry) {
+        case 0: p.FLabel=F("Analog Out");p.WHandle=WHTITLE; break;
+        case 1: p.FLabel=F("Name=");     p.WHandle=WHDEVNAME; break;
+        case 2: p.FLabel=F("RAccess=");  p.WHandle=WHACCESS; break;
+        case 3: p.FLabel=F("Scale=");    p.WHandle=WHSCALE; break;
+        case 4: p.FLabel=F("OPin:");     p.WHandle=JOIN(ONEPIN); p.MinE=44; p.Max=46; break; 
       }
       break;
   }
-  UICnt++;
   return p; 
 }
 //-------------------------------------------------------------------------------------------------
@@ -316,20 +321,21 @@ bool LAnalogInDev::Valid() {
   bIsValid=true;
   return bIsValid;
 }
-const _UIParams& LAnalogInDev::UIParams(bool startTitle) { 
+const _UIParams& LAnalogInDev::UIParams(uint8_t pEntry) { 
   _UIParams& p = (param={});
-  if(startTitle) UICnt=0;
-  switch(UICnt) {
-    case 0:p.FLabel=F("Analog In");  p.DataType=SCRTITLE; p.WHandle=TITLEWHSCALE; break;
-    case 1:p.FLabel=F("IPin A");     p.WHandle=JOIN(ONEPIN); break;
-    case 2:p.FLabel=F("PullUp:");    p.WHandle=JOIN(AINPINPULLUP);            p.DataType=ENUMLBL; break;
-    case 3:p.FLabel=F("No");         p.WHandle=JOIN(AINPINPULLUP);p.MinE=0;  p.DataType=ENUMENTRY; break;
-    case 4:p.FLabel=F("Yes");        p.WHandle=JOIN(AINPINPULLUP);p.MinE=1;  p.DataType=ENUMENTRY;break;
-    case 5:p.FLabel=F("ROffset:");   p.WHandle=JOIN(AINROFFSET);  p.MinE=BFMIN(ANAINBF,AINROFFSET);p.Max=BFMAX(ANAINBF,AINROFFSET); p.DataType=TSINT+TDEC+TSETPD; break;
-    case 6:p.FLabel=F("Mult/1K:");   p.WHandle=JOIN(AINMULT);     p.MinE=BFMIN(ANAINBF,AINMULT);   p.Max=BFMAX(ANAINBF,AINMULT);    p.DataType=TSINT+TDEC+TSETPD; break;
-    case 7:p.FLabel=F("Samples(x4:");p.WHandle=JOIN(AINSAMPLES);  p.MinE=BFMIN(ANAINBF,AINSAMPLES);p.Max=BFMAX(ANAINBF,AINSAMPLES); break;
+  switch(pEntry) {
+    case 0: p.FLabel=F("Analog In");  p.WHandle=WHTITLE; break;
+    case 1: p.FLabel=F("Name=");      p.WHandle=WHDEVNAME; break;
+    case 2: p.FLabel=F("RAccess=");   p.WHandle=WHACCESS; break;
+    case 3: p.FLabel=F("Scale=");     p.WHandle=WHSCALE; break;
+    case 4: p.FLabel=F("IPin A");     p.WHandle=JOIN(ONEPIN); break;
+    case 5: p.FLabel=F("PullUp:");    p.WHandle=JOIN(AINPINPULLUP);            p.DataType=ENUMLBL; break;
+    case 6: p.FLabel=F("No");         p.WHandle=JOIN(AINPINPULLUP);p.MinE=0;  p.DataType=ENUMENTRY; break;
+    case 7: p.FLabel=F("Yes");        p.WHandle=JOIN(AINPINPULLUP);p.MinE=1;  p.DataType=ENUMENTRY;break;
+    case 8: p.FLabel=F("ROffset:");   p.WHandle=JOIN(AINROFFSET);  p.MinE=BFMIN(ANAINBF,AINROFFSET);p.Max=BFMAX(ANAINBF,AINROFFSET); p.DataType=TSINT+TDEC+TSETPD; break;
+    case 9: p.FLabel=F("Mult/1K:");   p.WHandle=JOIN(AINMULT);     p.MinE=BFMIN(ANAINBF,AINMULT);   p.Max=BFMAX(ANAINBF,AINMULT);    p.DataType=TSINT+TDEC+TSETPD; break;
+    case 10:p.FLabel=F("Samples(x4:");p.WHandle=JOIN(AINSAMPLES);  p.MinE=BFMIN(ANAINBF,AINSAMPLES);p.Max=BFMAX(ANAINBF,AINSAMPLES); break;
   }
-  UICnt++;
   return p; 
 }
 //-------------------------------------------------------------------------------------------------
@@ -433,39 +439,47 @@ bool LSonarDev::Valid() {
   bIsValid=true;
   return bIsValid; 
 }
-const _UIParams& LSonarDev::UIParams(bool startTitle) { 
+const _UIParams& LSonarDev::UIParams(uint8_t pEntry) { 
   _UIParams& p = (param={});
-  if(startTitle) UICnt=0;
-
   switch(devType) {
     case DT_TESONAR:
-      switch(UICnt) {
-        case 0: p.FLabel=F("Sonar Dist");p.DataType=SCRTITLE; p.WHandle=TITLEWHSCALE; break;
-        case 1: p.FLabel=F("TriPin:");   p.WHandle=JOIN(SNRTPIN); break;
-        case 2: p.FLabel=F("ActLow:");   p.WHandle=JOIN(SNRTPINACTLOW); p.DataType=ENUMLBL; break;
-        case 3: p.FLabel=F("No");        p.WHandle=JOIN(SNRTPINACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
-        case 4: p.FLabel=F("Yes");       p.WHandle=JOIN(SNRTPINACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
-        case 5: p.FLabel=F("EchoPin:");  p.WHandle=JOIN(SNREPIN); break;
-        case 6: p.FLabel=F("PullUp:");   p.WHandle=JOIN(SNREPINPULLUP); p.DataType=ENUMLBL; break;
-        case 7: p.FLabel=F("No");        p.WHandle=JOIN(SNREPINPULLUP); p.MinE=0;  p.DataType=ENUMENTRY; break;
-        case 8: p.FLabel=F("Yes");       p.WHandle=JOIN(SNREPINPULLUP); p.MinE=1;  p.DataType=ENUMENTRY;break; 
-        case 9: p.FLabel=F("ActLow:");   p.WHandle=JOIN(SNREPINACTLOW); p.DataType=ENUMLBL; break;
-        case 10:p.FLabel=F("No");        p.WHandle=JOIN(SNREPINACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
-        case 11:p.FLabel=F("Yes");       p.WHandle=JOIN(SNREPINACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
+      switch(pEntry) {
+        case 0: p.FLabel=F("TESonar"); p.WHandle=WHTITLE; break;
+        case 1: p.FLabel=F("Name=");   p.WHandle=WHDEVNAME; break;
+        case 2: p.FLabel=F("RAccess=");p.WHandle=WHACCESS; break;
+        case 3: p.FLabel=F("Scale=");  p.WHandle=WHSCALE; break;
+        case 4: p.FLabel=F("TriPin:"); p.WHandle=JOIN(SNRTPIN); break;
+        case 5: p.FLabel=F("ActLow:"); p.WHandle=JOIN(SNRTPINACTLOW); p.DataType=ENUMLBL; break;
+        case 6: p.FLabel=F("No");      p.WHandle=JOIN(SNRTPINACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
+        case 7: p.FLabel=F("Yes");     p.WHandle=JOIN(SNRTPINACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
+        case 8: p.FLabel=F("EchoPin:");p.WHandle=JOIN(SNREPIN); break;
+        case 9: p.FLabel=F("PullUp:"); p.WHandle=JOIN(SNREPINPULLUP); p.DataType=ENUMLBL; break;
+        case 10:p.FLabel=F("No");      p.WHandle=JOIN(SNREPINPULLUP); p.MinE=0;  p.DataType=ENUMENTRY; break;
+        case 11:p.FLabel=F("Yes");     p.WHandle=JOIN(SNREPINPULLUP); p.MinE=1;  p.DataType=ENUMENTRY;break; 
+        case 12:p.FLabel=F("ActLow:"); p.WHandle=JOIN(SNREPINACTLOW); p.DataType=ENUMLBL; break;
+        case 13:p.FLabel=F("No");      p.WHandle=JOIN(SNREPINACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
+        case 14:p.FLabel=F("Yes");     p.WHandle=JOIN(SNREPINACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
       }
       break;
     case DT_SERSONAR:
-      switch(UICnt) {
-        case 0:   p.FLabel=F("Serial:");  p.WHandle=JOIN(ONEPIN); p.Max=3; break;
+      switch(pEntry) {
+        case 0: p.FLabel=F("SerSonar");p.WHandle=WHTITLE; break;
+        case 1: p.FLabel=F("Name=");   p.WHandle=WHDEVNAME; break;
+        case 2: p.FLabel=F("RAccess=");p.WHandle=WHACCESS; break;
+        case 3: p.FLabel=F("Scale=");  p.WHandle=WHSCALE; break;
+        case 4: p.FLabel=F("Serial:"); p.WHandle=JOIN(ONEPIN); p.Max=3; break;
       }
       break;
     case DT_I2CSONAR:
-      switch(UICnt) {
-        case 0: p.FLabel=F("I2C:");  p.WHandle=JOIN(ONEPIN); p.Max=1; break; 
+      switch(pEntry) {
+        case 0: p.FLabel=F("I2CSonar");p.WHandle=WHTITLE; break;
+        case 1: p.FLabel=F("Name=");   p.WHandle=WHDEVNAME; break;
+        case 2: p.FLabel=F("RAccess=");p.WHandle=WHACCESS; break;
+        case 3: p.FLabel=F("Scale=");  p.WHandle=WHSCALE; break;
+        case 4: p.FLabel=F("I2C:");    p.WHandle=JOIN(ONEPIN); p.Max=1; break; 
       }
       break;
   }
-  UICnt++;
   return p; 
 }
 //-------------------------------------------------------------------------------------------------
@@ -578,28 +592,28 @@ bool LStartStop3W::Valid() {
   bIsValid=true;
   return bIsValid;
 }
-const _UIParams& LStartStop3W::UIParams(bool startTitle) { 
+const _UIParams& LStartStop3W::UIParams(uint8_t pEntry) { 
   _UIParams& p = (param={});
-  if(startTitle) UICnt=0;
-  switch(UICnt) {
-    case 0: p.FLabel=F("StartStop3W");p.DataType=SCRTITLE; break;
-    case 1: p.FLabel=F("StrPin:");    p.WHandle=JOIN(S3WSTRPIN); break;
-    case 2: p.FLabel=F("ActLow:");    p.WHandle=JOIN(S3WSTRACTLOW); p.DataType=ENUMLBL; break;
-    case 3: p.FLabel=F("No");         p.WHandle=JOIN(S3WSTRACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
-    case 4: p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTRACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
-    case 5: p.FLabel=F("StpPin:");    p.WHandle=JOIN(S3WSTPPIN); break;
-    case 6: p.FLabel=F("ActLow:");    p.WHandle=JOIN(S3WSTPACTLOW); p.DataType=ENUMLBL; break;
-    case 7: p.FLabel=F("No");         p.WHandle=JOIN(S3WSTPACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
-    case 8: p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTPACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;    
-    case 9: p.FLabel=F("StsPin:");    p.WHandle=JOIN(S3WSTSPIN); break;
-    case 10:p.FLabel=F("PullUp:");    p.WHandle=JOIN(S3WSTSPULLUP); p.DataType=ENUMLBL; break;
-    case 11:p.FLabel=F("No");         p.WHandle=JOIN(S3WSTSPULLUP); p.MinE=0;  p.DataType=ENUMENTRY; break;
-    case 12:p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTSPULLUP); p.MinE=1;  p.DataType=ENUMENTRY;break; 
-    case 13:p.FLabel=F("ActLow:");    p.WHandle=JOIN(S3WSTSACTLOW); p.DataType=ENUMLBL; break;
-    case 14:p.FLabel=F("No");         p.WHandle=JOIN(S3WSTSACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
-    case 15:p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTSACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
+  switch(pEntry) {
+    case 0: p.FLabel=F("StartStop3W");p.WHandle=WHTITLE; break;
+    case 1: p.FLabel=F("Name=");      p.WHandle=WHDEVNAME; break;
+    case 2: p.FLabel=F("RAccess=");   p.WHandle=WHACCESS; break;
+    case 3: p.FLabel=F("StrPin:");    p.WHandle=JOIN(S3WSTRPIN); break;
+    case 4: p.FLabel=F("ActLow:");    p.WHandle=JOIN(S3WSTRACTLOW); p.DataType=ENUMLBL; break;
+    case 5: p.FLabel=F("No");         p.WHandle=JOIN(S3WSTRACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
+    case 6: p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTRACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
+    case 7: p.FLabel=F("StpPin:");    p.WHandle=JOIN(S3WSTPPIN); break;
+    case 8: p.FLabel=F("ActLow:");    p.WHandle=JOIN(S3WSTPACTLOW); p.DataType=ENUMLBL; break;
+    case 9: p.FLabel=F("No");         p.WHandle=JOIN(S3WSTPACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
+    case 10:p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTPACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;    
+    case 11:p.FLabel=F("StsPin:");    p.WHandle=JOIN(S3WSTSPIN); break;
+    case 12:p.FLabel=F("PullUp:");    p.WHandle=JOIN(S3WSTSPULLUP); p.DataType=ENUMLBL; break;
+    case 13:p.FLabel=F("No");         p.WHandle=JOIN(S3WSTSPULLUP); p.MinE=0;  p.DataType=ENUMENTRY; break;
+    case 14:p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTSPULLUP); p.MinE=1;  p.DataType=ENUMENTRY;break; 
+    case 15:p.FLabel=F("ActLow:");    p.WHandle=JOIN(S3WSTSACTLOW); p.DataType=ENUMLBL; break;
+    case 16:p.FLabel=F("No");         p.WHandle=JOIN(S3WSTSACTLOW); p.MinE=0;  p.DataType=ENUMENTRY; break;
+    case 17:p.FLabel=F("Yes");        p.WHandle=JOIN(S3WSTSACTLOW); p.MinE=1;  p.DataType=ENUMENTRY;break;
   }
-  UICnt++;
   return p; 
 }
 //-------------------------------------------------------------------------------------------------
@@ -668,23 +682,24 @@ bool LMathDev::Valid() {
   bIsValid=true;
   return bIsValid;
 }
-const _UIParams& LMathDev::UIParams(bool startTitle) { 
+const _UIParams& LMathDev::UIParams(uint8_t pEntry) { 
   _UIParams& p = (param={});
-  if(startTitle) UICnt=0;
-  switch(UICnt) {
-    case 0: p.FLabel=F("Math"); p.WHandle=TITLEWHSCALE;    p.DataType=SCRTITLE; break;
-    case 1: p.FLabel=F("IN1:"); p.WHandle=JOIN(MATHDEVIN1);p.DataType=ENUMDEVS; break;
-    case 2: p.FLabel=F("IN2:"); p.WHandle=JOIN(MATHDEVIN2);p.DataType=ENUMDEVS; break;
-    case 3: p.FLabel=F("Oper:");p.WHandle=JOIN(MATHOPER);  p.DataType=ENUMLBL; break;
-    case 4: p.FLabel=F("+");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_ADD;      p.DataType=ENUMENTRY; break;
-    case 5: p.FLabel=F("-");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_SUBTRACT; p.DataType=ENUMENTRY;break;    
-    case 6: p.FLabel=F("x");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_MULTIPLY; p.DataType=ENUMENTRY; break;
-    case 7: p.FLabel=F("/");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_DIVIDE;   p.DataType=ENUMENTRY;break; 
-    case 8: p.FLabel=F("AVE");  p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_AVERAGE;  p.DataType=ENUMENTRY; break;
-    case 9: p.FLabel=F("COPY"); p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_COPY;     p.DataType=ENUMENTRY;break; 
-    case 10:p.FLabel=F("ICOPY");p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_ICOPY;    p.DataType=ENUMENTRY; break;
+  switch(pEntry) {
+    case 0: p.FLabel=F("Math");    p.WHandle=WHTITLE; break;
+    case 1: p.FLabel=F("Name=");   p.WHandle=WHDEVNAME; break;
+    case 2: p.FLabel=F("RAccess=");p.WHandle=WHACCESS; break;
+    case 3: p.FLabel=F("Scale=");  p.WHandle=WHSCALE; break;
+    case 4: p.FLabel=F("IN1:");    p.WHandle=JOIN(MATHDEVIN1);p.DataType=ENUMDEVS; break;
+    case 5: p.FLabel=F("IN2:");    p.WHandle=JOIN(MATHDEVIN2);p.DataType=ENUMDEVS; break;
+    case 6: p.FLabel=F("Oper:");   p.WHandle=JOIN(MATHOPER);  p.DataType=ENUMLBL; break;
+    case 7: p.FLabel=F("+");       p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_ADD;      p.DataType=ENUMENTRY; break;
+    case 8: p.FLabel=F("-");       p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_SUBTRACT; p.DataType=ENUMENTRY;break;    
+    case 9: p.FLabel=F("x");       p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_MULTIPLY; p.DataType=ENUMENTRY; break;
+    case 10:p.FLabel=F("/");       p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_DIVIDE;   p.DataType=ENUMENTRY;break; 
+    case 11:p.FLabel=F("AVE");     p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_AVERAGE;  p.DataType=ENUMENTRY; break;
+    case 12:p.FLabel=F("COPY");    p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_COPY;     p.DataType=ENUMENTRY;break; 
+    case 13:p.FLabel=F("ICOPY");   p.WHandle=JOIN(MATHOPER);  p.MinE=DCLM_ICOPY;    p.DataType=ENUMENTRY; break;
   }
-  UICnt++;
   return p;
 }
 //-------------------------------------------------------------------------------------------------
@@ -749,43 +764,46 @@ bool LSetPoint::Valid() {
   if(INdevUID==BNONE) return false;
   for(uint8_t devi=0;devi<MAXDEVICES;devi++) { 
     if(devPool[devi]==nullptr) continue;
-    if(devPool[devi]->DevUID()==INdevUID) {INpoolIdx=devi; bfDT=devPool[devi]->bfDataType; break;}
+    if(devPool[devi]->DevUID()==INdevUID) {INpoolIdx=devi; INdevbfDT=devPool[devi]->bfDataType; break;}
   }
   if(INpoolIdx==BNONE) {DBHERROR(("LSetPoint::Valid INpoolIdx==BNONE\n")) return false;}
 
   bIsValid=true;
   return bIsValid;
 }
-const _UIParams& LSetPoint::UIParams(bool startTitle = false) {
+const _UIParams& LSetPoint::UIParams(uint8_t pEntry) {
   _UIParams& p = (param={});
-  if(startTitle) UICnt=0;
-  switch(UICnt) {
-    case 0: p.FLabel=F("SetPoint"); p.WHandle=TITLEWHSCALE+TITLEWHSETPTSETBL; p.DataType=SCRTITLE;  break;
-    case 1: p.FLabel=F("InDev:");   p.WHandle=JOIN(SETPTINDEV);  p.MinE=BFMIN(SETPTBF,SETPTINDEV);  p.Max=BFMAX(SETPTBF,SETPTINDEV);p.DataType=ENUMDEVS;  break;
-    case 2: p.FLabel=F("OutNode:"); p.WHandle=JOIN(SETPTOUTNODE);p.MinE=BFMIN(SETPTBF,SETPTOUTNODE);p.Max=BFMAX(SETPTBF,SETPTOUTNODE);p.DataType=ENUMNODES; break;
-    case 3: p.FLabel=F("OutDev:");  p.WHandle=JOIN(SETPTOUTDEV); p.MinE=BFMIN(SETPTBF,SETPTOUTDEV); p.Max=BFMAX(SETPTBF,SETPTOUTDEV);p.DataType=ENUMDEVS;  break;
-    case 4: p.FLabel=F("SetPoint:");p.WHandle=JOIN(SETPT);       p.MinE=BFMIN(SETPTBF,SETPT);       p.Max=BFMAX(SETPTBF,SETPT);break;
-    case 5: p.FLabel=F("SetPTol:"); p.WHandle=JOIN(SETPTTOL);    p.MinE=BFMIN(SETPTBF,SETPTTOL);    p.Max=BFMAX(SETPTBF,SETPTTOL);break;
-    case 6: p.FLabel=F("TimeTol:"); p.WHandle=JOIN(SETPTTIME);   p.DataType=TIMEENUMS; break;
-    case 7: p.FLabel=F("BelowDo:"); p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMLBL;   break;
-    case 8: p.FLabel=F("None");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
-    case 9: p.FLabel=F("On");       p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
-    case 10:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
-    case 11:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
-    case 12:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
-    case 13:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
-    case 14:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
-    case 15:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
-    case 16:p.FLabel=F("AboveDo:"); p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMLBL;   break;
-    case 17:p.FLabel=F("None");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
-    case 18:p.FLabel=F("On");       p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
-    case 19:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
-    case 20:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
-    case 21:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
-    case 22:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
-    case 23:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
-    case 24:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
+  
+  switch(pEntry) {
+    case 0: p.FLabel=F("SetPoint"); p.WHandle=WHTITLE; break;
+    case 1: p.FLabel=F("Name=");    p.WHandle=WHDEVNAME; break;
+    case 2: p.FLabel=F("RAccess="); p.WHandle=WHACCESS; break;
+    case 3: p.FLabel=F("Scale=");   p.WHandle=WHSCALE; break;
+    case 4: p.FLabel=F("StPtStbl=");p.WHandle=WHSPTSETBL; break;
+    case 5: p.FLabel=F("InDev:");   p.WHandle=JOIN(SETPTINDEV);  p.MinE=BFMIN(SETPTBF,SETPTINDEV);  p.Max=BFMAX(SETPTBF,SETPTINDEV);p.DataType=ENUMDEVS;  break;
+    case 6: p.FLabel=F("OutNode:"); p.WHandle=JOIN(SETPTOUTNODE);p.MinE=BFMIN(SETPTBF,SETPTOUTNODE);p.Max=BFMAX(SETPTBF,SETPTOUTNODE);p.DataType=ENUMNODES; break;
+    case 7: p.FLabel=F("OutDev:");  p.WHandle=JOIN(SETPTOUTDEV); p.MinE=BFMIN(SETPTBF,SETPTOUTDEV); p.Max=BFMAX(SETPTBF,SETPTOUTDEV);p.DataType=ENUMDEVS;  break;
+    case 8: p.FLabel=F("SetPoint:");p.WHandle=JOIN(SETPT);       p.MinE=BFMIN(SETPTBF,SETPT);       p.Max=BFMAX(SETPTBF,SETPT);break;
+    case 9: p.FLabel=F("SetPTol:"); p.WHandle=JOIN(SETPTTOL);    p.MinE=BFMIN(SETPTBF,SETPTTOL);    p.Max=BFMAX(SETPTBF,SETPTTOL);break;
+    case 10:p.FLabel=F("TimeTol:"); p.WHandle=JOIN(SETPTTIME);   p.DataType=TIMEENUMS; break;
+    case 11:p.FLabel=F("BelowDo:"); p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMLBL;   break;
+      case 12:p.FLabel=F("None");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
+      case 13:p.FLabel=F("On");       p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
+      case 14:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
+      case 15:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
+      case 16:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
+      case 17:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
+      case 18:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
+      case 19:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
+    case 20:p.FLabel=F("AboveDo:"); p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMLBL;   break;
+      case 21:p.FLabel=F("None");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
+      case 22:p.FLabel=F("On");       p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
+      case 23:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
+      case 24:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
+      case 25:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
+      case 26:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
+      case 27:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
+      case 28:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
   }
-  UICnt++;
   return p;
 }
