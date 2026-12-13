@@ -24,9 +24,11 @@ public:
 
   void DisplayScreen();
   uint8_t Navigate(uint8_t _Button);
-  
+  bool gotValue(uint16_t _NScrIdx,  uint16_t _WHandleUID,  int _Value) override;
+
 private:
   DITImplement& Dits;
   DITSEngine::NodeDIT node;
   char* tmpDITName; // General use array for DIT get Names
+  uint8_t SPdevsUID[20]; bool SPdevUIDstbl[20]; uint8_t SPdevsCnt=0;
 };

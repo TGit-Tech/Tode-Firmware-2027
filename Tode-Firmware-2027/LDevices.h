@@ -17,6 +17,8 @@
 
 #define BNONE 0xFF
 #define INONE 0xFFFF
+#define SPCTLON  0x8000
+#define SPCTLOFF 0x7FFF
 #define MAXDEVICES    40  // Container LDeviceI[MAXDEVICES] Pool
 
 // Used in UIParams as VDataType additions
@@ -167,8 +169,10 @@ public:
   virtual bool      Value(uint16_t _Value) { return false; }
   virtual void      Loop() {}
   virtual uint8_t   DevUID() { return devUID; }
+  virtual int       applyMultiOffset(uint16_t _rawValue) { return _rawValue; }
+  virtual uint16_t  unapplyMultiOffset(int _multoffValue) { return _multoffValue; }
   virtual const _UIParams&  UIParams(uint8_t pEntry) { param={}; return param; }
-  
+
 protected:
   BitFields&  bfSetgs;
   uint8_t     devUID = BNONE;
@@ -198,11 +202,15 @@ public:
   uint16_t  Value() override;
   void      Loop() override;
   const _UIParams&  UIParams(uint8_t pEntry) override;
+  int       applyMultiOffset(uint16_t _rawValue) override;
+  uint16_t  unapplyMultiOffset(int _multoffValue) override;
+
 private:
   bool      Valid();
   uint16_t* samples = nullptr;
   bool      PullUp=false, ActLow=false;
   uint8_t   Pin=BNONE, sampleDiv = 0, sampleIdx = 0, sampleSize = 0;
+  int       Multi=1, ROffset=0;
 };
 //---------------------------------------------------------------------------------------
 class LSonarDev : public LDeviceI {
@@ -236,26 +244,33 @@ private:
 //---------------------------------------------------------------------------------------
 class LMathDev : public LDeviceI {
 public:
-  LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool);
+  LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _pDevPool);
   uint16_t  Value() override;
   const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
   bool      Valid();
   uint8_t   IN1devUID = BNONE, IN2devUID = BNONE, MathOper = BNONE, IN1poolIdx=BNONE, IN2poolIdx=BNONE;
-  LDeviceI** devPool = nullptr;
+  LDeviceI** pDevPool = nullptr;
 };
 //---------------------------------------------------------------------------------------
 class LSetPoint : public LDeviceI {
 public:
-  LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool);
+  LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _pDevPool);
   uint16_t  Value() override;
   bool      Value(uint16_t _Value) override;
   void      Loop() override;
   const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
-  bool      Valid();
-  uint8_t   INdevUID = BNONE, INpoolIdx=BNONE, INdevbfDT=BNONE;
-  LDeviceI** devPool = nullptr;
+  bool        Valid();
+  uint8_t     INdevUID=BNONE, OUTnode=BNONE, OUTdevUID=BNONE;
+  uint8_t     INdevPoolIdx=BNONE, OUTdevPoolIdx=BNONE;
+  LDeviceI**  pDevPool = nullptr;
+  uint8_t     TimeFrame=0, BelowDo=0, AboveDo=0;
+  uint16_t    Tolerance=0;
+  uint32_t    msOutOfTolAbove=0, msOutOfTolBelow=0, msLastLoop=0;
+  uint16_t    uiAboveOffBy=0, uiBelowOffBy=0;
+  bool        SPSettable=false, CtrlrOn=false;
+  int         SetPoint=0;
 };
 //---------------------------------------------------------------------------------------
 // Local Devices Container

@@ -2,15 +2,6 @@
 
 
 // Time Frame Tolerances Enums
-static const uint16_t TimeframeTolerance[32] PROGMEM = {
-  0, 1, 2, 3, 4,
-  6, 10, 15, 24, 38,
-  59, 93, 147, 231, 363,
-  572, 900, 1165, 1508, 1952,
-  2527, 3271, 4234, 5481, 7094,
-  9183, 11887, 15387, 19918, 25782,
-  33373, 43200
-};
 static const char TF0[] PROGMEM = "0s";
 static const char TF1[] PROGMEM = "2s";
 static const char TF2[] PROGMEM = "4s";
@@ -178,9 +169,7 @@ void DeviceEdit::DisplayPage(uint8_t _PageNo) {
       NewWFLabel(0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
       NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       for(uint8_t i=0; i<32; i++) {
-        AddEnum(p.WHandle,
-          pgm_read_word(&TimeframeTolerance[i]),
-          (const __FlashStringHelper*)pgm_read_ptr(&TimeframeToleranceStr[i]));
+        AddEnum(p.WHandle,i,(const __FlashStringHelper*)pgm_read_ptr(&TimeframeToleranceStr[i]));
       }
       gotValue(NSDEVICEEDIT,p.WHandle,
         Dits.LDev.Setgs(devUID,devType,highByte(p.WHandle),lowByte(p.WHandle)));

@@ -7,6 +7,15 @@ constexpr uint16_t JOIN(uint8_t hByte, uint8_t lByte) {return hByte * 256UL + lB
 #define BFMIN2(array, DT, idx) ((array[idx] < 0) ? -(1L << (-array[idx]-1)) : 0)
 _UIParams param;
 
+static const uint16_t TimeframeTolerance[32] PROGMEM = {
+  0, 1, 2, 3, 4,
+  6, 10, 15, 24, 38,
+  59, 93, 147, 231, 363,
+  572, 900, 1165, 1508, 1952,
+  2527, 3271, 4234, 5481, 7094,
+  9183, 11887, 15387, 19918, 25782,
+  33373, 43200
+};
 //-------------------------------------------------------------------------------------------------
 // LDevices Container
 //-------------------------------------------------------------------------------------------------
@@ -280,7 +289,7 @@ uint16_t LAnalogInDev::Value() {
   uint32_t sum = 0;
   for(uint8_t i=0; i<sampleDiv; i++) sum += samples[i];
   DBHAAINFO((sum),(sampleDiv),("(sum,sampleDiv)"))
-  return sum / sampleDiv;
+  return applyMultiOffset(sum / sampleDiv);
 }
 void LAnalogInDev::Loop() {
   if(!Valid()) return;
@@ -302,11 +311,14 @@ bool LAnalogInDev::Valid() {
   if(Pin!=BNONE) { bitClear(bfSetgs.UsedPins,(Pin>=ANAPINRNGMIN && Pin<=ANAPINRNGMAX) ? Pin-A0 : Pin); }
 
   Pin = bfSetgs.get(devUID,AINPIN);
+  Multi = bfSetgs.get(devUID,AINMULT);
+  ROffset = bfSetgs.get(devUID,AINROFFSET);
 
   // Check Pin assignment
   if(!(Pin>=ANAPINRNGMIN && Pin<=ANAPINRNGMAX)) {Pin=BNONE; return false;}
   if(bitRead(bfSetgs.UsedPins,Pin)) {DBHERROR(("LAnalogInDev::Valid bitRead(bfSetgs.UsedPins,Pin)")) Pin=BNONE; return false;}
   
+  if(Multi==0) {DBHERROR(("LAnalogInDev::Valid Multi==0")) Pin=BNONE; return false;}
   // Reserve Pin assignment, A0 adj after
   bitSet(bfSetgs.UsedPins,Pin); Pin=Pin+A0;
   pinMode(Pin, bfSetgs.get(devUID,AINPINPULLUP) ? INPUT_PULLUP : INPUT );
@@ -320,6 +332,14 @@ bool LAnalogInDev::Valid() {
   // Finally validate
   bIsValid=true;
   return bIsValid;
+}
+int LAnalogInDev::applyMultiOffset(uint16_t _rawValue) {
+  if(!Valid()) return 0;
+  return (_rawValue+ROffset)*Multi;
+}
+uint16_t LAnalogInDev::unapplyMultiOffset(int _multoffValue) { 
+  if(!Valid()) return 0;
+  return (_multoffValue/Multi)-ROffset;
 }
 const _UIParams& LAnalogInDev::UIParams(uint8_t pEntry) { 
   _UIParams& p = (param={});
@@ -619,8 +639,8 @@ const _UIParams& LStartStop3W::UIParams(uint8_t pEntry) {
 //-------------------------------------------------------------------------------------------------
 // LMathDev
 //-------------------------------------------------------------------------------------------------
-LMathDev::LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool)
-: LDeviceI(DTMATH,_bfSetgs,_devUID,_devType), devPool(_devPool) { 
+LMathDev::LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _pDevPool)
+: LDeviceI(DTMATH,_bfSetgs,_devUID,_devType), pDevPool(_pDevPool) { 
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTMATH) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LMathDev::LMathDev bf already defined\n")) return;}
@@ -632,14 +652,14 @@ LMathDev::LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType,
 uint16_t LMathDev::Value() {
   if(!Valid()) return 0;
   if(IN1poolIdx==BNONE||IN2poolIdx==BNONE) return 0;
-  if(devPool[IN1poolIdx]==nullptr || devPool[IN2poolIdx]==nullptr) return 0;
+  if(pDevPool[IN1poolIdx]==nullptr || pDevPool[IN2poolIdx]==nullptr) return 0;
   switch(MathOper) {
-    case DCLM_ADD:      return devPool[IN1poolIdx]->Value() + devPool[IN2poolIdx]->Value();
-    case DCLM_SUBTRACT: return devPool[IN1poolIdx]->Value() - devPool[IN2poolIdx]->Value();
-    case DCLM_MULTIPLY: return devPool[IN1poolIdx]->Value() * devPool[IN2poolIdx]->Value();
+    case DCLM_ADD:      return pDevPool[IN1poolIdx]->Value() + pDevPool[IN2poolIdx]->Value();
+    case DCLM_SUBTRACT: return pDevPool[IN1poolIdx]->Value() - pDevPool[IN2poolIdx]->Value();
+    case DCLM_MULTIPLY: return pDevPool[IN1poolIdx]->Value() * pDevPool[IN2poolIdx]->Value();
     case DCLM_DIVIDE:   
-      uint16_t divisor = devPool[IN2poolIdx]->Value();
-      return divisor ? devPool[IN1poolIdx]->Value() / divisor : 0;
+      uint16_t divisor = pDevPool[IN2poolIdx]->Value();
+      return divisor ? pDevPool[IN1poolIdx]->Value() / divisor : 0;
 
     case DCLM_AVERAGE: return 0;
     case DCLM_COPY: return 0;
@@ -663,18 +683,18 @@ bool LMathDev::Valid() {
   IN1poolIdx=BNONE;IN2poolIdx=BNONE;
   if(IN1devUID==devUID){DBHERROR(("LMathDev::Valid IN1devUID==devUID\n")) return false;}
   if(IN2devUID==devUID){DBHERROR(("LMathDev::Valid IN2devUID==devUID\n")) return false;}
-  if(devPool==nullptr) {DBHERROR(("LMathDev::Valid devPool==nullptr\n")) return false;}
+  if(pDevPool==nullptr) {DBHERROR(("LMathDev::Valid pDevPool==nullptr\n")) return false;}
   if(IN1devUID!=BNONE) {
     for(uint8_t devi=0;devi<MAXDEVICES;devi++) { 
-      if(devPool[devi]==nullptr) continue;
-      if(devPool[devi]->DevUID()==IN1devUID) {IN1poolIdx=devi; break;}
+      if(pDevPool[devi]==nullptr) continue;
+      if(pDevPool[devi]->DevUID()==IN1devUID) {IN1poolIdx=devi; break;}
     }
     if(IN1poolIdx==BNONE) {DBHERROR(("LMathDev::Valid IN1poolIdx==BNONE\n")) return false;}
   }
   if(IN2devUID!=BNONE) {
     for(uint8_t devi=0;devi<MAXDEVICES;devi++) {
-      if(devPool[devi]==nullptr) continue;
-      if(devPool[devi]->DevUID()==IN2devUID) {IN2poolIdx=devi; break;}
+      if(pDevPool[devi]==nullptr) continue;
+      if(pDevPool[devi]->DevUID()==IN2devUID) {IN2poolIdx=devi; break;}
     }
     if(IN2poolIdx==BNONE) {DBHERROR(("LMathDev::Valid IN2poolIdx==BNONE\n")) return false;}
   }
@@ -705,8 +725,8 @@ const _UIParams& LMathDev::UIParams(uint8_t pEntry) {
 //-------------------------------------------------------------------------------------------------
 // LSetPoint
 //-------------------------------------------------------------------------------------------------
-LSetPoint::LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _devPool)
-: LDeviceI(DTSETPT,_bfSetgs,_devUID,_devType), devPool(_devPool) { 
+LSetPoint::LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _pDevPool)
+: LDeviceI(DTSETPT,_bfSetgs,_devUID,_devType), pDevPool(_pDevPool) { 
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTSETPT) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LSetPoint::LSetPoint bf already defined\n")) return;}
@@ -723,29 +743,78 @@ LSetPoint::LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devTyp
   bfSetgs.set(_devUID,SETPTBELOWDO,SETPTDO_NONE);
   bfSetgs.set(_devUID,SETPTABOVEDO,SETPTDO_NONE);
 }
+bool LSetPoint::Value(uint16_t _Value) {
+  if(_Value == SPCTLON) {CtrlrOn = true; bfSetgs.set(devUID, SETPTCTRL, 1); return true;}
+  if(_Value == SPCTLOFF) {CtrlrOn = false; bfSetgs.set(devUID, SETPTCTRL, 0); return true;}
+  if(!Valid()) return false;
+
+  LDeviceI* pINdev = pDevPool[INdevPoolIdx];
+  if(!pINdev || pINdev->DevUID()!=INdevUID) {NewSettings=true; return false;}
+  uint16_t rawSetPoint = pINdev->unapplyMultiOffset((int16_t)_Value);
+  if(rawSetPoint > 1023) return false;
+  SetPoint = (int16_t)_Value;
+  bfSetgs.set(devUID, SETPT, rawSetPoint);
+  return true;
+}
 uint16_t LSetPoint::Value() {
   if(!Valid()) return 0;
-  if(!bfSetgs.dataDef(INdevbfDT)) {DBHERROR(("LSetPoint::Value !bfSetgs.dataDef(INdevbfDT) dev was deleted\n")) NewSettings=true;return 0;}
-  uint16_t theSetPoint = bfSetgs.get(devUID, SETPT);
-  bool ControlOn = bfSetgs.get(devUID, SETPTCTRL);
-  int INdevMult = 1, INdevOffset=0;
-  switch(INdevbfDT) {
-    case DT_ANAINPUT: INdevMult=bfSetgs.get(INdevUID,AINMULT); INdevOffset=bfSetgs.get(INdevUID,AINROFFSET); break;
-  }
-  return ((theSetPoint*INdevMult)+INdevOffset << 1) + ControlOn;
-}
-bool LSetPoint::Value(uint16_t _Value) { 
-  if(!Valid()) return false; 
 
+  LDeviceI* pINdev = pDevPool[INdevPoolIdx];
+  if(!pINdev || pINdev->DevUID()!=INdevUID) {NewSettings=true; return 0;}
+
+  int sp = pINdev->applyMultiOffset(SetPoint);
+  return ((uint16_t)sp << 1) | CtrlrOn;
 }
 void LSetPoint::Loop() {
   if(!Valid()) return;
-  if(!bfSetgs.dataDef(INdevbfDT)) {DBHERROR(("LSetPoint::Value !bfSetgs.dataDef(INdevbfDT) dev was deleted\n")) NewSettings=true;return 0;}
-  int INdevMult = 1, INdevOffset=0;
-  switch(INdevbfDT) {
-    case DT_ANAINPUT: INdevMult=bfSetgs.get(INdevUID,AINMULT); INdevOffset=bfSetgs.get(INdevUID,AINROFFSET); break;
-  }
+  if(!CtrlrOn) return;
+  LDeviceI* pINdev = pDevPool[INdevPoolIdx];
+  if(!pINdev || pINdev->DevUID()!=INdevUID) {NewSettings=true; return;}
 
+  // Check INdev against StPt
+  uint32_t ms = millis();
+  int val = (int)pINdev->Value();
+  int setPT = pINdev->applyMultiOffset(SetPoint);
+  uint16_t TimeTolerance = pgm_read_word(&TimeframeTolerance[TimeFrame]);
+   bool bAboveDo=false, bBelowDo=false;
+  if(val>setPT+Tolerance) {
+    uiBelowOffBy = 0;
+    if(uiAboveOffBy) {uiAboveOffBy=(uiAboveOffBy+(val-setPT))/2;} else {uiAboveOffBy=val-setPT;}
+    msOutOfTolAbove += ms-msLastLoop;
+    if(msOutOfTolAbove > TimeTolerance * 2000UL) bAboveDo=true;
+  } else if(val<setPT-Tolerance) {
+    uiAboveOffBy = 0;
+    if(uiBelowOffBy) {uiBelowOffBy=(uiBelowOffBy+(setPT-val))/2;} else {uiBelowOffBy=setPT-val;}
+    msOutOfTolBelow += ms-msLastLoop;
+    if(msOutOfTolBelow > TimeTolerance * 2000UL) bBelowDo=true;
+  } else {
+    msOutOfTolAbove=0;msOutOfTolBelow=0;
+    uiAboveOffBy = 0; uiBelowOffBy = 0;
+  }
+  msLastLoop=ms;
+
+  if(bAboveDo||bBelowDo) {
+    if(bAboveDo) msOutOfTolAbove=0;
+    if(bBelowDo) msOutOfTolBelow=0;
+    if(OUTnode==0) {
+      // Local Output
+      LDeviceI* pOUTdev = pDevPool[OUTdevPoolIdx];
+      if(!pOUTdev || pOUTdev->DevUID()!=OUTdevUID) {NewSettings=true; return;}
+      uint8_t Do = bAboveDo ? AboveDo : BelowDo;
+      switch(Do) {
+        case SETPTDO_NONE:      break;
+        case SETPTDO_ON:        pOUTdev->Value(1); break;
+        case SETPTDO_OFF:       pOUTdev->Value(0); break;
+        case SETPTDO_INCR:      pOUTdev->Value(pOUTdev->Value()+1); break;
+        case SETPTDO_DECR:      pOUTdev->Value(pOUTdev->Value()-1); break;
+        case SETPTDO_ALRM:      break; // for remote only
+        case SETPTDO_INCRBYOFF: pOUTdev->Value(pOUTdev->Value() + (bAboveDo ? uiAboveOffBy : uiBelowOffBy)); break;
+        case SETPTDO_DECRBYOFF: pOUTdev->Value(pOUTdev->Value() - (bAboveDo ? uiAboveOffBy : uiBelowOffBy)); break;
+      }
+    } else {
+      // Remote Output
+    }
+  }
 }
 bool LSetPoint::Valid() {
   if(!NewSettings) return bIsValid;   // If no new settings were set return IsValid State.
@@ -756,19 +825,37 @@ bool LSetPoint::Valid() {
   if(devUID==BNONE) {DBHERROR(("LSetPoint::Valid devUID==BNONE\n")) return false;}
   if(!bfSetgs.dataDef(SETPTBF,devUID)) {DBHERROR(("LSetPoint::Valid !bfSetgs.dataDef(SETPTBF,devUID)\n")) return false;}
 
-  INdevUID =bfSetgs.get(devUID, SETPTINDEV);
-  
-  INpoolIdx=BNONE;
-  if(INdevUID==devUID){DBHERROR(("LSetPoint::Valid INdevUID==devUID\n")) return false;}
-  if(devPool==nullptr) {DBHERROR(("LSetPoint::Valid devPool==nullptr\n")) return false;}
-  if(INdevUID==BNONE) return false;
+  uint16_t rawSetPoint=0;
+  INdevUID    = bfSetgs.get(devUID, SETPTINDEV);
+  OUTnode     = bfSetgs.get(devUID, SETPTOUTNODE);
+  OUTdevUID   = bfSetgs.get(devUID, SETPTOUTDEV);
+  rawSetPoint = bfSetgs.get(devUID, SETPT);
+  CtrlrOn     = bfSetgs.get(devUID, SETPTCTRL);
+  Tolerance   = bfSetgs.get(devUID, SETPTTOL);
+  TimeFrame   = bfSetgs.get(devUID, SETPTTIME);
+  BelowDo     = bfSetgs.get(devUID, SETPTBELOWDO);
+  AboveDo     = bfSetgs.get(devUID, SETPTABOVEDO);
+
+  // dev Check
+  INdevPoolIdx=BNONE, OUTdevPoolIdx=BNONE;
+  if(INdevUID==devUID)  {DBHERROR(("LSetPoint::Valid INdevUID==devUID\n")) return false;}
+  if(pDevPool==nullptr) {DBHERROR(("LSetPoint::Valid pDevPool==nullptr\n")) return false;}
+  if(INdevUID==BNONE)   {DBHERROR(("LSetPoint::Valid INdevUID==BNONE\n")) return false;}
+  if(OUTdevUID==BNONE)  {DBHERROR(("LSetPoint::Valid OUTdevUID==BNONE\n")) return false;}
   for(uint8_t devi=0;devi<MAXDEVICES;devi++) { 
-    if(devPool[devi]==nullptr) continue;
-    if(devPool[devi]->DevUID()==INdevUID) {INpoolIdx=devi; INdevbfDT=devPool[devi]->bfDataType; break;}
+    if(pDevPool[devi]==nullptr) continue;
+    uint8_t dUID = pDevPool[devi]->DevUID();
+    if(OUTnode==0 && dUID==OUTdevUID) OUTdevPoolIdx=devi;
+    if(dUID==INdevUID) {SetPoint=pDevPool[devi]->applyMultiOffset(rawSetPoint); INdevPoolIdx=devi;}
+    if(OUTnode!=0 && INdevPoolIdx!=BNONE) break;
+    if(OUTnode==0 && INdevPoolIdx!=BNONE && OUTdevPoolIdx!=BNONE) break;
   }
-  if(INpoolIdx==BNONE) {DBHERROR(("LSetPoint::Valid INpoolIdx==BNONE\n")) return false;}
+  if(INdevPoolIdx==BNONE) {DBHERROR(("LSetPoint::Valid INdevPoolIdx==BNONE\n")) return false;}
+  if(OUTnode==0 && OUTdevPoolIdx==BNONE) {DBHERROR(("LSetPoint::Valid OUTdev not found\n")) return false;}
+  // NOTE: a remote OUTnode (i.e. !=0) will have to look into Dit records before sending
 
   bIsValid=true;
+  msLastLoop=millis();
   return bIsValid;
 }
 const _UIParams& LSetPoint::UIParams(uint8_t pEntry) {
