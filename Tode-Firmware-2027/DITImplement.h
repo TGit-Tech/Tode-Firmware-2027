@@ -1,6 +1,19 @@
-/******************************************************************************************************************/ /**
- * @file    DITImplement.h
- * @brief   RF-DITS Engine Configuration.
+/******************************************************************************************************************//**
+ * @file DITImplement.h
+ * @brief Tode's Serial RF-DITS Engine Configuration carrying LDev* for local device get/set and a RNode Values Buffer
+ *      - ProcLoop() calls SPort->RxData, LDevProcLoop() & this->ProcessLoop().
+ *      - Remote Node Values are stored in RNodeValsNodeIdx, RdevUID[], RdevVal[] alloc to MAXREMVALS
+ *      - ProcLoop() returns RDEVLOADED when RNode values buffer has values.
+ *      - Call RdevValReset() after reading buffered RNode values.
+ *      - RNode values are buffer loaded by packet loop.  i.e. It has all values or nothing.
+ * @todo
+ *  - Complete the IO-Hdw setting
+ *  - Check 'RF' object checkpoints to prevent unknown lock-up
+ *  - Fix device rename exit procedure
+ *  - Fix the way device Value()'s are '-1'
+ *  
+ * @authors
+ *    TGit-Tech          12/2026       Original
  *********************************************************************************************************************/
 #pragma once
 
@@ -39,7 +52,6 @@
 ///     - ProcLoop() returns RDEVLOADED when RNode values buffer has values.
 ///     - Call RdevValReset() after reading buffered RNode values.
 ///     - RNode values are buffer loaded by packet loop.  i.e. It has all values or nothing.
-//-------------------------------------------------------------------------------------------------
 class DITImplement : public DITSEngine {
   public:
     

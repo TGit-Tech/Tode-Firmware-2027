@@ -8,6 +8,9 @@
 #define NSDEVICEEDIT  0x0A06    // Device Setgs Screen
 #define MAXPAGES 2
 
+///@class   DeviceEdit
+///@brief   Edit settings/parameters of local devices
+///@details Responsibilities:
 class DeviceEdit : public TGTScreen {
 public:
   DeviceEdit(Adafruit_GFX& _GFX, uint16_t _NScrIdx, DITImplement& _Dits, const uint8_t _devUID)

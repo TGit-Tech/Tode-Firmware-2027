@@ -727,9 +727,11 @@ const _UIParams& LMathDev::UIParams(uint8_t pEntry) {
 //-------------------------------------------------------------------------------------------------
 LSetPoint::LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _pDevPool)
 : LDeviceI(DTSETPT,_bfSetgs,_devUID,_devType), pDevPool(_pDevPool) { 
+  
   uint8_t bfDataType = bfSetgs.dataDef(_devUID);
   if(bfDataType==DTSETPT) return; // previous settings exist
   if(bfDataType!=BNONE) {DBHAAERROR((_devUID),(bfDataType),("(_devUID,bfDataType)LSetPoint::LSetPoint bf already defined\n")) return;}
+  
   // New Settings, set defaults
   if(!bfSetgs.dataDef(DTSETPT,_devUID)) {
     DBHAERROR((_devUID),("LSetPoint::LSetPoint !bfSetgs.dataDef(DTSETPT,_devUID) bf un-defined, memory or limit breach\n")) return;}
@@ -740,8 +742,10 @@ LSetPoint::LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devTyp
   bfSetgs.set(_devUID,SETPTCTRL,0);
   bfSetgs.set(_devUID,SETPTTOL,0);
   bfSetgs.set(_devUID,SETPTTIME,0);
+  bfSetgs.set(_devUID,SETPTDOONCE,1);
   bfSetgs.set(_devUID,SETPTBELOWDO,SETPTDO_NONE);
   bfSetgs.set(_devUID,SETPTABOVEDO,SETPTDO_NONE);
+  bfSetgs.set(_devUID,SETPTEQUALDO,SETPTDO_NONE);
 }
 bool LSetPoint::Value(uint16_t _Value) {
   if(_Value == SPCTLON) {CtrlrOn = true; bfSetgs.set(devUID, SETPTCTRL, 1); return true;}
@@ -776,45 +780,50 @@ void LSetPoint::Loop() {
   int val = (int)pINdev->Value();
   int setPT = pINdev->applyMultiOffset(SetPoint);
   uint16_t TimeTolerance = pgm_read_word(&TimeframeTolerance[TimeFrame]);
-   bool bAboveDo=false, bBelowDo=false;
+  uint8_t spState = SETPTSTATENONE;
   if(val>setPT+Tolerance) {
+    DBHAAAINFO((val),(SetPoint),(setPT),("(pINdev->Value)(SetPoint)(applyMultiOffset(SetPoint))LSetPoint::Loop val>setPT+Tolerance\n"))
     uiBelowOffBy = 0;
     if(uiAboveOffBy) {uiAboveOffBy=(uiAboveOffBy+(val-setPT))/2;} else {uiAboveOffBy=val-setPT;}
     msOutOfTolAbove += ms-msLastLoop;
-    if(msOutOfTolAbove > TimeTolerance * 2000UL) bAboveDo=true;
+    if(msOutOfTolAbove > TimeTolerance * 2000UL) spState=SETPTSTATEABOVE;
   } else if(val<setPT-Tolerance) {
+    DBHAAAINFO((val),(SetPoint),(setPT),("(pINdev->Value)(SetPoint)(applyMultiOffset(SetPoint))LSetPoint::Loop val<setPT-Tolerance\n"))
     uiAboveOffBy = 0;
     if(uiBelowOffBy) {uiBelowOffBy=(uiBelowOffBy+(setPT-val))/2;} else {uiBelowOffBy=setPT-val;}
     msOutOfTolBelow += ms-msLastLoop;
-    if(msOutOfTolBelow > TimeTolerance * 2000UL) bBelowDo=true;
+    if(msOutOfTolBelow > TimeTolerance * 2000UL) spState=SETPTSTATEBELOW;
   } else {
+    spState=SETPTSTATEEQUAL;
     msOutOfTolAbove=0;msOutOfTolBelow=0;
     uiAboveOffBy = 0; uiBelowOffBy = 0;
   }
   msLastLoop=ms;
+  if(spState==lastSPState) { if(DoOnce) return; }
+  lastSPState=spState;
 
-  if(bAboveDo||bBelowDo) {
-    if(bAboveDo) msOutOfTolAbove=0;
-    if(bBelowDo) msOutOfTolBelow=0;
-    if(OUTnode==0) {
-      // Local Output
-      LDeviceI* pOUTdev = pDevPool[OUTdevPoolIdx];
-      if(!pOUTdev || pOUTdev->DevUID()!=OUTdevUID) {NewSettings=true; return;}
-      uint8_t Do = bAboveDo ? AboveDo : BelowDo;
-      switch(Do) {
-        case SETPTDO_NONE:      break;
-        case SETPTDO_ON:        pOUTdev->Value(1); break;
-        case SETPTDO_OFF:       pOUTdev->Value(0); break;
-        case SETPTDO_INCR:      pOUTdev->Value(pOUTdev->Value()+1); break;
-        case SETPTDO_DECR:      pOUTdev->Value(pOUTdev->Value()-1); break;
-        case SETPTDO_ALRM:      break; // for remote only
-        case SETPTDO_INCRBYOFF: pOUTdev->Value(pOUTdev->Value() + (bAboveDo ? uiAboveOffBy : uiBelowOffBy)); break;
-        case SETPTDO_DECRBYOFF: pOUTdev->Value(pOUTdev->Value() - (bAboveDo ? uiAboveOffBy : uiBelowOffBy)); break;
-      }
-    } else {
-      // Remote Output
+  if(OUTnode==0) {
+    // Local Output
+    LDeviceI* pOUTdev = pDevPool[OUTdevPoolIdx];
+    if(!pOUTdev || pOUTdev->DevUID()!=OUTdevUID) {NewSettings=true; return;}
+    uint8_t Do = SETPTDO_NONE;
+    if(spState==SETPTSTATEABOVE) {Do=AboveDo;}
+    else if(spState==SETPTSTATEBELOW) {Do=BelowDo;}
+    else if(spState==SETPTSTATEEQUAL) {Do=EqualDo;}
+    switch(Do) {
+      case SETPTDO_NONE:      break;
+      case SETPTDO_ON:        pOUTdev->Value(1); break;
+      case SETPTDO_OFF:       pOUTdev->Value(0); break;
+      case SETPTDO_INCR:      pOUTdev->Value(pOUTdev->Value()+1); break;
+      case SETPTDO_DECR:      pOUTdev->Value(pOUTdev->Value()-1); break;
+      case SETPTDO_ALRM:      break; // for remote only
+      case SETPTDO_INCRBYOFF: pOUTdev->Value(pOUTdev->Value() + (spState==SETPTSTATEABOVE ? uiAboveOffBy : uiBelowOffBy)); break;
+      case SETPTDO_DECRBYOFF: pOUTdev->Value(pOUTdev->Value() - (spState==SETPTSTATEABOVE ? uiAboveOffBy : uiBelowOffBy)); break;
     }
+  } else {
+    // Remote Output
   }
+
 }
 bool LSetPoint::Valid() {
   if(!NewSettings) return bIsValid;   // If no new settings were set return IsValid State.
@@ -823,7 +832,7 @@ bool LSetPoint::Valid() {
   
   // Check devUID, dataDef
   if(devUID==BNONE) {DBHERROR(("LSetPoint::Valid devUID==BNONE\n")) return false;}
-  if(!bfSetgs.dataDef(SETPTBF,devUID)) {DBHERROR(("LSetPoint::Valid !bfSetgs.dataDef(SETPTBF,devUID)\n")) return false;}
+  if(!bfSetgs.dataDef(DTSETPT,devUID)) {DBHERROR(("LSetPoint::Valid !bfSetgs.dataDef(DTSETPT,devUID)\n")) return false;}
 
   uint16_t rawSetPoint=0;
   INdevUID    = bfSetgs.get(devUID, SETPTINDEV);
@@ -833,8 +842,10 @@ bool LSetPoint::Valid() {
   CtrlrOn     = bfSetgs.get(devUID, SETPTCTRL);
   Tolerance   = bfSetgs.get(devUID, SETPTTOL);
   TimeFrame   = bfSetgs.get(devUID, SETPTTIME);
+  DoOnce      = bfSetgs.get(devUID, SETPTDOONCE);
   BelowDo     = bfSetgs.get(devUID, SETPTBELOWDO);
   AboveDo     = bfSetgs.get(devUID, SETPTABOVEDO);
+  EqualDo     = bfSetgs.get(devUID, SETPTEQUALDO);
 
   // dev Check
   INdevPoolIdx=BNONE, OUTdevPoolIdx=BNONE;
@@ -873,24 +884,36 @@ const _UIParams& LSetPoint::UIParams(uint8_t pEntry) {
     case 8: p.FLabel=F("SetPoint:");p.WHandle=JOIN(SETPT);       p.MinE=BFMIN(SETPTBF,SETPT);       p.Max=BFMAX(SETPTBF,SETPT);break;
     case 9: p.FLabel=F("SetPTol:"); p.WHandle=JOIN(SETPTTOL);    p.MinE=BFMIN(SETPTBF,SETPTTOL);    p.Max=BFMAX(SETPTBF,SETPTTOL);break;
     case 10:p.FLabel=F("TimeTol:"); p.WHandle=JOIN(SETPTTIME);   p.DataType=TIMEENUMS; break;
-    case 11:p.FLabel=F("BelowDo:"); p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMLBL;   break;
-      case 12:p.FLabel=F("None");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
-      case 13:p.FLabel=F("On");       p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
-      case 14:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
-      case 15:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
-      case 16:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
-      case 17:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
-      case 18:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
-      case 19:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
-    case 20:p.FLabel=F("AboveDo:"); p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMLBL;   break;
-      case 21:p.FLabel=F("None");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
-      case 22:p.FLabel=F("On");       p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
-      case 23:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
-      case 24:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
-      case 25:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
-      case 26:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
-      case 27:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
-      case 28:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
+    case 11:p.FLabel=F("DoOnece:"); p.WHandle=JOIN(SETPTDOONCE);p.DataType=ENUMLBL;   break;
+      case 12:p.FLabel=F("Yes");      p.WHandle=JOIN(SETPTDOONCE);p.DataType=ENUMENTRY; p.MinE=1;break;
+      case 13:p.FLabel=F("No");       p.WHandle=JOIN(SETPTDOONCE);p.DataType=ENUMENTRY; p.MinE=0;break;    
+    case 14:p.FLabel=F("BelowDo:"); p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMLBL;   break;
+      case 15:p.FLabel=F("None");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
+      case 16:p.FLabel=F("On");       p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
+      case 17:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
+      case 18:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
+      case 19:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
+      case 20:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
+      case 21:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
+      case 22:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTBELOWDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
+    case 23:p.FLabel=F("AboveDo:"); p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMLBL;   break;
+      case 24:p.FLabel=F("None");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
+      case 25:p.FLabel=F("On");       p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
+      case 26:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
+      case 27:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
+      case 28:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
+      case 29:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
+      case 30:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
+      case 31:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTABOVEDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
+    case 32:p.FLabel=F("EqualDo:"); p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMLBL;   break;
+      case 33:p.FLabel=F("None");     p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_NONE;break;
+      case 34:p.FLabel=F("On");       p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ON;break;
+      case 35:p.FLabel=F("Off");      p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_OFF;break;
+      case 36:p.FLabel=F("Incr");     p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCR;break;
+      case 37:p.FLabel=F("Decr");     p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECR;break;
+      case 38:p.FLabel=F("Alarm");    p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_ALRM;break;
+      case 39:p.FLabel=F("IncrByOff");p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_INCRBYOFF;break;
+      case 40:p.FLabel=F("DecrByOff");p.WHandle=JOIN(SETPTEQUALDO);p.DataType=ENUMENTRY; p.MinE=SETPTDO_DECRBYOFF;break;
   }
   return p;
 }

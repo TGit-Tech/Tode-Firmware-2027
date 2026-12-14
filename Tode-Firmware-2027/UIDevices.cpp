@@ -147,7 +147,7 @@ void DeviceEdit::DisplayPage(uint8_t _PageNo) {
       NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       DITSEngine::NodeDIT node = Dits.Node();
       while(node.Next()) {
-        if(node.NodeIdx()==0) continue;
+        //if(node.NodeIdx()==0) continue;
         node.NGetName(tmpDITName);
         AddEnum(p.WHandle,node.NodeIdx(),tmpDITName);
       }

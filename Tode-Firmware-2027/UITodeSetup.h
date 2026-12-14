@@ -7,11 +7,9 @@
 #define TODEFW F("0.0.1")
 #define DITSVER F("0.0.1")
 
-#define THISNODE  0x0000
-//#define NAVGETVALS    0xCC
-//#define NAVGETSETVAL  0xCB    // Only Used to verify a SETVAL
-
+#define THISNODE      0x0000
 #define WHTITLE       0x0A00
+
 // Setup Screen Widget Handles
 #define WHDELRNODE    0xDB08
 #define WHTODESETUP   0xDB09
@@ -25,7 +23,10 @@
 #define NSSETUP      0x0A03
 #define NSTODESETUP  0x0A04
 #define NSSYSTEM     0x0A05
-//-------------------------------------------------------------------------------------------------
+
+///@class   SetupMenu
+///@brief   Menu to setup Tode and local devices
+///@details Options; WHADDRNODE, WHDELRNODE, WHADDDEV, WHDELDEV, WHEDITDEV, WHTODESETUP, WHSYSTEM
 class SetupMenu : public TGTScreen {
 public:
   SetupMenu(Adafruit_GFX& _GFX, uint16_t _NScrIdx, DITImplement& _Dits)
@@ -40,7 +41,10 @@ private:
   DITImplement& Dits;
   char* tmpDITName; // General use array for DIT get Names
 };
-//-------------------------------------------------------------------------------------------------
+
+///@class   TodeSetup
+///@brief   Menu to setup this Tode settings
+///@details Options; WHNODENAME, WHSECNET, WHNETID, WHRFADDR, WHRFFREQ
 class TodeSetup : public TGTScreen {
 public:
   TodeSetup(Adafruit_GFX& _GFX, uint16_t _NScrIdx, DITImplement& _Dits, TGTEbyte& _Ebyte)
@@ -58,7 +62,10 @@ private:
   char* tmpDITName; // General use array for DIT get Names
   void getValues(bool SelOnly = false);
 };
-//-------------------------------------------------------------------------------------------------
+
+///@class   SystemMenu
+///@brief   Menu for system level information and special booting
+///@details Options; TODEFW, DITSVER
 class SystemMenu : public TGTScreen {
 public:
   SystemMenu(Adafruit_GFX& _GFX, uint16_t _NScrIdx)

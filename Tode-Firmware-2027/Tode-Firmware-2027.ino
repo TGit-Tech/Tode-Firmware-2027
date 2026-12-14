@@ -8,7 +8,7 @@
 #include <BitFields.h>
 
 #define RFSERIAL Serial3  // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-//#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
 #define DEVLOOPPERSEC 4   // Determines readings/compare per second on devices. Dig exc.sonar is instant.
 
 // Common #define syntax
@@ -131,10 +131,6 @@ void setup() {
     LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTPACTLOW, true);
     LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTSPIN, false);
     LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTSACTLOW, true);
-    //LDevs.LoadDevice(R4devUID, DT_ONOFFOUT);
-    //LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONEPIN, 23);
-    //LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONEPINPULLUP, false);
-    //LDevs.Setgs(R4devUID, DT_ONOFFOUT, ONEPINACTLOW, true);
 
   #else
     DITS.UpdateThisNodeName("Handheld");

@@ -37,8 +37,8 @@ void SetupMenu::DisplayScreen() {
   AddEnum(WHADDDEV,DT_STSTP3W,F("StStp3w"));
   AddEnum(WHADDDEV,DT_ANAINPUT,F("AnalogIn"));
   AddEnum(WHADDDEV,DT_ANAOUTPUT,F("AnalogOut"));
-  AddEnum(WHADDDEV,DT_DLSETPOINT,F("DLSetPoint"));
-  AddEnum(WHADDDEV,DT_DLMATH,F("DLMath"));
+  AddEnum(WHADDDEV,DT_DLSETPOINT,F("SetPoint"));
+  AddEnum(WHADDDEV,DT_DLMATH,F("Math"));
   
   bool FirstEnum=false;
   DITSEngine::NodeDIT node = Dits.Node();

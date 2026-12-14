@@ -116,18 +116,20 @@ constexpr int         MATHBF[] = {8,8,3};
 ///@}
 //vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 constexpr uint8_t     DT_DLSETPOINT =   0x76;    ///< Dev Logic - Setpoint Control Boundary
-                                // 0,1,2,3_,4,_5,6,7,8
-constexpr int         SETPTBF[] = {8,8,8,10,1,10,5,3,3};
-#define DTSETPT       4         ///< Setpoint bf data-type
-#define SETPTINDEV    DTSETPT,0 ///< fieldIdx 0, 8b(0-254),   Input Device UID
-#define SETPTOUTNODE  DTSETPT,1 ///< fieldIdx 1, 8b(0-254),   Output NodeIdx
-#define SETPTOUTDEV   DTSETPT,2 ///< fieldIdx 2, 8b(0-254),   Output Device UID
-#define SETPT         DTSETPT,3 ///< fieldIdx 3, 10b(0-1023), Raw Setpoint  (RF packet Bits(1-15) i.e. >>1 for value)
-#define SETPTCTRL     DTSETPT,4 ///< fieldIdx 4, 1b(0-1),     Automation Control On/Off (RF packet Bit(0))
-#define SETPTTOL      DTSETPT,5 ///< fieldIdx 5, 10b(0-1023), Raw Setpoint Value Tolerance (+/- variation allowed from setpoint)
-#define SETPTTIME     DTSETPT,6 ///< fieldIdx 6, 5b(0-31),    Enum Timeframe Tolerance (how long out-of-tolerance values are ignored)
-#define SETPTBELOWDO  DTSETPT,7 ///< fieldIdx 7, 3b(0-7),     Below SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
-#define SETPTABOVEDO  DTSETPT,8 ///< fieldIdx 8, 3b(0-7),     Above SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
+                                // 0,1,2,3_,4,_5,6,7,8,9,10
+constexpr int         SETPTBF[] = {8,8,8,10,1,10,5,1,3,3,3};
+#define DTSETPT       4           ///< Setpoint bf data-type
+#define SETPTINDEV    DTSETPT,0   ///< fieldIdx 0, 8b(0-254),   Input Device UID
+#define SETPTOUTNODE  DTSETPT,1   ///< fieldIdx 1, 8b(0-254),   Output NodeIdx
+#define SETPTOUTDEV   DTSETPT,2   ///< fieldIdx 2, 8b(0-254),   Output Device UID
+#define SETPT         DTSETPT,3   ///< fieldIdx 3, 10b(0-1023), Raw Setpoint  (RF packet Bits(1-15) i.e. >>1 for value)
+#define SETPTCTRL     DTSETPT,4   ///< fieldIdx 4, 1b(0-1),     Automation Control On/Off (RF packet Bit(0))
+#define SETPTTOL      DTSETPT,5   ///< fieldIdx 5, 10b(0-1023), Raw Setpoint Value Tolerance (+/- variation allowed from setpoint)
+#define SETPTTIME     DTSETPT,6   ///< fieldIdx 6, 5b(0-31),    Enum Timeframe Tolerance (how long out-of-tolerance values are ignored)
+#define SETPTDOONCE   DTSETPT,7   ///< fieldIdx 7, 1b(0-1),     Do per state change else Do every loop (every loop blocks outside settings)
+#define SETPTBELOWDO  DTSETPT,8   ///< fieldIdx 7, 3b(0-7),     Below SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
+#define SETPTABOVEDO  DTSETPT,9   ///< fieldIdx 8, 3b(0-7),     Above SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
+#define SETPTEQUALDO  DTSETPT,10  ///< fieldIdx 10,3b(0-7),     Equal SETPTDO(On, Off, Incr++, Decr--, Alarm, IncrByOff, DecrByOff, Do-Nothing)
 // SetPoint UISettable goes in devAttr
 // - PSI Control: On/Off
 // - PSI SetPoint: 32 (if devAttr flags for it)
@@ -142,9 +144,15 @@ constexpr int         SETPTBF[] = {8,8,8,10,1,10,5,3,3};
 #define SETPTDO_ALRM      5   ///<
 #define SETPTDO_INCRBYOFF 6   ///<
 #define SETPTDO_DECRBYOFF 7   ///<
+#define SETPTSTATENONE    0
+#define SETPTSTATEEQUAL   1
+#define SETPTSTATEBELOW   2
+#define SETPTSTATEABOVE   3
 ///@}
-//^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-// Struct for passing UIParams to UIDevice, DeviceEdit::DisplayScreen
+//---------------------------------------------------------------------------------------------------------------------
+///@class   _UIParams
+///@brief   Structure for passing device's specific parameters/settings to the UI via DeviceEdit::DisplayScreen
+///@details 
 struct _UIParams {
   const __FlashStringHelper*  FLabel = nullptr;
   uint16_t  WHandle = INONE;
@@ -153,8 +161,10 @@ struct _UIParams {
   uint16_t  Max = 47;
 };
 extern _UIParams param;
-// -------------------------------------------------------------------------------------------------
-// Local Device Interface for all Devices.
+//---------------------------------------------------------------------------------------------------------------------
+///@class   LDeviceI
+///@brief   Base LDeviceI interface for all devices; the means to communicate with all devices through one interface
+///@details 
 class LDeviceI {
 public:
   LDeviceI(uint8_t _bfDataType, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
@@ -178,8 +188,10 @@ protected:
   uint8_t     devUID = BNONE;
   bool        bIsValid = false;
 };
-//---------------------------------------------------------------------------------------
-// DT_ OnOffIn, OnOffOut, AnalogOut
+//---------------------------------------------------------------------------------------------------------------------
+///@class   LOnePinDev
+///@brief   A OnePin local device driver for devices who's settings can be stored in dataType ONEPINBF
+///@details Supports devType's DT_ONOFFOUT, DT_ONOFFIN, DT_ANAOUTPUT
 class LOnePinDev : public LDeviceI {
 public:
   LOnePinDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
@@ -194,7 +206,10 @@ private:
   bool      PullUp=false, ActLow=false;
   uint8_t   LastAnalogWriteValue=0;
 };
-//---------------------------------------------------------------------------------------
+//---------------------------------------------------------------------------------------------------------------------
+///@class   LAnalogInDev
+///@brief   Analog Input device driver
+///@details Includes parameters AINMULT, AINROFFSET, AINSAMPLES
 class LAnalogInDev : public LDeviceI {
 public:
   LAnalogInDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
@@ -265,11 +280,11 @@ private:
   uint8_t     INdevUID=BNONE, OUTnode=BNONE, OUTdevUID=BNONE;
   uint8_t     INdevPoolIdx=BNONE, OUTdevPoolIdx=BNONE;
   LDeviceI**  pDevPool = nullptr;
-  uint8_t     TimeFrame=0, BelowDo=0, AboveDo=0;
+  uint8_t     TimeFrame=0, BelowDo=0, AboveDo=0, EqualDo=0, lastSPState=SETPTSTATENONE;
   uint16_t    Tolerance=0;
   uint32_t    msOutOfTolAbove=0, msOutOfTolBelow=0, msLastLoop=0;
   uint16_t    uiAboveOffBy=0, uiBelowOffBy=0;
-  bool        SPSettable=false, CtrlrOn=false;
+  bool        SPSettable=false, CtrlrOn=false, DoOnce=true;
   int         SetPoint=0;
 };
 //---------------------------------------------------------------------------------------
