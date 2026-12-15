@@ -87,7 +87,7 @@ uint8_t DitsUI::ScreenNavigate(uint8_t _Button) {
         case WHSYSTEM: 
           DBUIINFO(("DitsUI::ScreenNavigate [NSSETUP] NAVKEYGET SetupMenu->SystemMenu\n"))
           delete OnScreen; OnScreen=nullptr;
-          OnScreen = new SystemMenu(GFX,NSSYSTEM);
+          OnScreen = new SystemMenu(GFX,NSSYSTEM,Ebyte);
           OnScreen->DisplayScreen();
           return NAVKEYNONE;
       }

@@ -158,7 +158,8 @@ void DeviceEdit::DisplayPage(uint8_t _PageNo) {
       NewWFLabel  (0,TFT_COL_X(0), TFT_ROW_Y(row), p.FLabel);
       NewWEnumVal (row+1,TFT_COL_X(strlen_P((PGM_P)p.FLabel)), TFT_ROW_Y(row), true, p.WHandle);row++;
       DITSEngine::DeviceDIT dev = Dits.Device();
-      while (dev.Next(THISNODE)) {          // Update Delete Device Enum List
+      while (dev.Next(THISNODE)) {
+        if(dev.DevUID()==theDevice->DevUID()) continue; // Skip this device
         dev.DGetName(tmpDITName);
         AddEnum(p.WHandle,dev.DevUID(),tmpDITName);
       }

@@ -6,7 +6,7 @@
 #include <DigKeyPadBD241S.h>
 #include <TGTEbyte.h>
 #include <BitFields.h>
-
+                          // RFSERIAL also defined in UITodeSetup.cpp for RF2USB
 #define RFSERIAL Serial3  // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
 #define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
 #define DEVLOOPPERSEC 4   // Determines readings/compare per second on devices. Dig exc.sonar is instant.

@@ -3,6 +3,7 @@
 #include <TGTWidgets.h>
 #include "DITImplement.h"
 #include <TGTEbyte.h>
+#include <avr/wdt.h> // for reboot
 
 #define TODEFW F("0.0.1")
 #define DITSVER F("0.0.1")
@@ -65,16 +66,16 @@ private:
 
 ///@class   SystemMenu
 ///@brief   Menu for system level information and special booting
-///@details Options; TODEFW, DITSVER
+///@details Options; TODEFW, DITSVER, WHFACTRST, 
 class SystemMenu : public TGTScreen {
 public:
-  SystemMenu(Adafruit_GFX& _GFX, uint16_t _NScrIdx)
-  : TGTScreen(_GFX,_NScrIdx) 
+  SystemMenu(Adafruit_GFX& _GFX, uint16_t _NScrIdx, TGTEbyte& _Ebyte)
+  : TGTScreen(_GFX,_NScrIdx), Ebyte(_Ebyte)
   {}
 
   void DisplayScreen();
   uint8_t Navigate(uint8_t _Button) override;
   
 private:
-
+  TGTEbyte& Ebyte;
 };

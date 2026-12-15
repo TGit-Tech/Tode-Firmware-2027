@@ -8,9 +8,12 @@
 #define WHNETID         0xDA05
 #define WHRFADDR        0xDA06
 #define WHRFFREQ        0xDA07
-
+#define WHFACTRST       0xDA08
+#define RF2USB          0xDA09
 // SetupMenu, Most do Screen Change except Add Remote Node WH
 #define WHADDRNODE    0xDB07
+
+#define RFSERIAL Serial3
 //-------------------------------------------------------------------------------------------------
 // SetupMenu
 //-------------------------------------------------------------------------------------------------
@@ -168,10 +171,40 @@ void SystemMenu::DisplayScreen() {
   NewWFLabel  (0,TFT_COL_X(8),  TFT_ROW_Y(1), TODEFW);
   NewWFLabel  (0,TFT_COL_X(0),  TFT_ROW_Y(2), F("DITSver:"));
   NewWFLabel  (0,TFT_COL_X(9),  TFT_ROW_Y(2), DITSVER);
+  NewWFLabel  (0,TFT_COL_X(0),  TFT_ROW_Y(3), F("FactRst:"));
+  NewWEnumVal (2,TFT_COL_X(8),  TFT_ROW_Y(3), true, WHFACTRST);
+    AddEnum(WHFACTRST,0,F("No"));
+    AddEnum(WHFACTRST,1,F("Yes"));
+    gotValue(NSSYSTEM,WHFACTRST,0);
+  NewWFLabel  (0,TFT_COL_X(0),  TFT_ROW_Y(4), F("RF2USB:"));
+  NewWEnumVal (3,TFT_COL_X(8),  TFT_ROW_Y(4), true, RF2USB);
+    AddEnum(RF2USB,1,F("Yes"));
+    gotValue(NSSYSTEM,RF2USB,1);
 }
 uint8_t SystemMenu::Navigate(uint8_t _Button) {
   uint8_t RtnNavKey = OnScreenNavigate(_Button);
   DBUIAENTER((RtnNavKey,HEX),("SystemMenu::Navigate (RtnNavKey)\n"))
 
+  if(RtnNavKey==NAVSETVAL) {
+    if(SelectedWHandleUID()==WHFACTRST) { 
+      if(SelectedWValue()==1) {
+        for(int i=0; i<EEPROM.length(); i++) { EEPROM.update(i, 0xFF); }
+        wdt_enable(WDTO_15MS); // Reboot
+        while(1);
+      }
+    }
+    if(SelectedWHandleUID()==RF2USB) {
+      Serial.begin(9600);
+      Ebyte.Mode(ERFSETMODE);
+      delay(15);
+      while(digitalRead(2)==HIGH) {
+        if(RFSERIAL.available()) Serial.write(RFSERIAL.read());
+        if(Serial.available()) RFSERIAL.write(Serial.read());
+      }
+      Ebyte.Mode(ERFNORMMODE);
+      Serial.begin(115200);
+    }
+    return NAVKEYNONE;
+  }
   return RtnNavKey;
 }
