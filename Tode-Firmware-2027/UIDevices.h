@@ -32,4 +32,7 @@ private:
   uint8_t       pgEntryStart[MAXPAGES] = {0};
   uint8_t       pgEntryEnd[MAXPAGES] = {0};
   uint8_t       pgCurrent = 0;
+
+  char*         charBuf = nullptr;
+  bool          LoadELtoIdx(uint8_t _EL);
 };

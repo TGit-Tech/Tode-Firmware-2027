@@ -43,9 +43,11 @@ void NodeScreen::DisplayScreen() {
     switch(dev.DevType()) {
       case DT_ONOFFOUT:
       case DT_STSTP3W:
-        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), true, dev.DevUID());
-        AddEnum(dev.DevUID(),0,F("OFF"));
-        AddEnum(dev.DevUID(),1,F("ON"));
+        if(NewEnumListF(EL_CTLONOFF)) {
+          AddEnum(EL_CTLONOFF,0,F("OFF"));
+          AddEnum(EL_CTLONOFF,1,F("ON"));          
+        }
+        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), EL_CTLONOFF, true, dev.DevUID());
         break;
       case DT_TESONAR:
         NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row), TUINT+TDEC,dev.DevUID());
@@ -54,18 +56,20 @@ void NodeScreen::DisplayScreen() {
         NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC,dev.DevUID());
         break;
       case DT_ANAOUTPUT:
-        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC+TSETPD,dev.DevUID(),0,255);
+        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC+TSETPD,dev.DevUID(),F("0:255"));
         break;
       case DT_DLSETPOINT:
+        if(NewEnumListF(EL_CTLSTPONOFF)) {
+          AddEnum(EL_CTLSTPONOFF,SPCTLOFF,F("OFF"));
+          AddEnum(EL_CTLSTPONOFF,SPCTLON,F("ON"));
+        }
         if(Dits.DITNameChar>3) {
           tmpDITName[Dits.DITNameChar-3]='C';
           tmpDITName[Dits.DITNameChar-2]='T';
           tmpDITName[Dits.DITNameChar-1]='L';
         }
         NewWChLabel(0,TFT_COL_X(0), TFT_ROW_Y(row),Dits.DITNameChar,tmpDITName);
-        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), true, dev.DevUID());
-        AddEnum(dev.DevUID(),SPCTLOFF,F("OFF"));
-        AddEnum(dev.DevUID(),SPCTLON,F("ON"));
+        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), EL_CTLSTPONOFF, true, dev.DevUID());
         // DVARBIT3 = WHSPTSETBL
         if((dev.DevAttr()&DVARBIT3)!=0) {
           row++;

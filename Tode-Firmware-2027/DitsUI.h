@@ -56,7 +56,6 @@ public:
   : GFX(_GFX), Dits(_Dits), Ebyte(_Ebyte) {  }
   DitsUI::~DitsUI() {   }
   
-
   TGTScreen* OnScreen = nullptr;
 
   void    Begin();

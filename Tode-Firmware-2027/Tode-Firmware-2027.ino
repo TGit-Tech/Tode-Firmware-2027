@@ -8,7 +8,7 @@
 #include <BitFields.h>
                           // RFSERIAL also defined in UITodeSetup.cpp for RF2USB
 #define RFSERIAL Serial3  // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+//#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
 #define DEVLOOPPERSEC 4   // Determines readings/compare per second on devices. Dig exc.sonar is instant.
 
 // Common #define syntax
@@ -20,7 +20,7 @@ class bfMem : public BitFields {
 public:
   bfMem() : BitFields(0,0x02FF) { 
     memset(RAM_EEPROM, 0xFF, sizeof(RAM_EEPROM)); 
-    UsedPins = 0xFFFF00000003C000ULL; // 16-17 & 48-63 un-available
+    UsedPins = 0xFFFF000000030000; // 16-17 & 48-63 un-available
   }
 protected:
   uint8_t pmemRead(int _addr) override { return RAM_EEPROM[_addr]; }
@@ -78,18 +78,10 @@ void setup() {
 
   DITS.begin();               // Start RF-DITS protocol
   oEbyte.Begin();
-  /*
-  Variant	Initialization Flag	Notes
-  Black Tab	    INITR_BLACKTAB	  Most common 1.8″ variant
-  Green Tab	    INITR_GREENTAB	  Different pixel offsets
-  Green Tab 2	  INITR_GREENTAB2	  Alternative green tab version
-  Red Tab	      INITR_REDTAB	    RGB color order differences
-  Mini 160×80	  INITR_MINI160x80	Smaller form factor display
-  144 Green Tab	INITR_144GREENTAB	1.44″ square display (128×128)
-  */
+
   oDSP.initR(INITR_BLACKTAB);   //Initialize ST7735 of the GFX
   
-  ButtonCapture = new KeyPad(/*Debounce*/300, /*HoldRepeat*/2000, /*BuzzPin*/0xFF);
+  ButtonCapture = new KeyPad(/*Debounce*/200, /*HoldRepeat*/2000, /*BuzzPin*/0xFF);
   ButtonCapture->StartCapture();
 
   // Standard RF-DITS protocol settings.

@@ -1,9 +1,12 @@
 /**********************************************************************************************//**
  * @file    LDevices.h
- * @brief   Local Device Definitions, Interface and Container.
+ * @brief   Local Supported Device Definitions, Interface and Container.
  *          Implementation is independent of RF-DITS.
  *          However; the assigned devUID, from DITS, will be the master dev addressing case.
  *          Dits stores the devUID, devAttr and name.
+ * Other files that need new device driver changes
+ * UINode, NodeScreen::DisplayScreen; device value widget type per devType
+ * UITodeSetup, SetupMenu::DisplayScreen, WHADDDEV, AddEnum; how device is added
  * @authors<pre>
  *  TGit-Tech     11/2026   Original
  *  </pre>
@@ -13,38 +16,21 @@
 
 #include "Config.h"
 #include <BitFields.h>
-#include <TGTWidgets.h> // For VDataType defines only (i.e. TBYTE+TSETPD)
 
-#define BNONE 0xFF
-#define INONE 0xFFFF
-#define SPCTLON  0x8000
-#define SPCTLOFF 0x7FFF
-#define MAXDEVICES    40  // Container LDeviceI[MAXDEVICES] Pool
+#define BNONE       0xFF  // Not-Set Sentinel for unsigned byte
+#define INONE     0xFFFF  // Not-Set Sentinel for unsigned int
+#define SINONE    0x8000  // Not-Set Sentinel for signed int
+#define PINNONE       63  // Not-Set Sentinel for Pins; D53 although physically avail will never be valid
 
-// Used in UIParams as VDataType additions
-#define ENUMLBL    0b00000010       // Bit 1 VDataType for UIParams
-#define ENUMENTRY  0b00000011       // Bit 0 VDataType for UIParams
-#define ENUMNODES  0b00000100       // Enum all Nodes
-#define ENUMDEVS   0b00000101       // Enum all devices
-#define TIMEENUMS  0b00000110       // Time Frame Tolerance Enums
-#define WHTITLE       0x0A00    // Std Widget Handler for Title
-#define WHDEVNAME     0xDC0E
-#define WHACCESS      0xDD00
-#define WHSCALE       0xDD01
-#define WHSPTSETBL    0xDD02
+// Apparently Arduino's definitions only supports upto 32bit.
+#define bitSet64(value, bit)   ((value) |=  (1ULL << (bit)))
+#define bitClear64(value, bit) ((value) &= ~(1ULL << (bit)))
+#define bitRead64(value, bit)  (((value) >> (bit)) & 0x01ULL)
 
-// Board Charactersitics; used in dev.Valid()
-#define DIGPINRNGMIN  18  // Valid Digital Pin Range Start
-#define DIGPINRNGMAX  47  // Valid Digital Pin Range End
-#define ANAPINRNGMIN   0  // Valid Analog Pin Range Start
-#define ANAPINRNGMAX  15  // Valid Analog Pin Range End
-#define PWMPINRNGMIN  44
-#define PWMPINRNGMAX  46
+#define MAXDEVICES    40  // Container LDeviceI* DevPool[MAXDEVICES]
 
-// Other files that need new device driver changes
-// UINode, NodeScreen::DisplayScreen; device value widget type per devType
-// UITodeSetup, SetupMenu::DisplayScreen, WHADDDEV, AddEnum; how device is added
-
+#define SPCTLON  0x8000   // Setpoint CTL On
+#define SPCTLOFF 0x7FFF   // Setpoint CTL Off
 constexpr uint8_t DT_NOTSET =       0x7F;
 //-------------------------------------------------------------------------------------------
 // Supported Device Types(DT_XXX)
@@ -149,44 +135,67 @@ constexpr int         SETPTBF[] = {8,8,8,10,1,10,5,1,3,3,3};
 #define SETPTSTATEBELOW   2
 #define SETPTSTATEABOVE   3
 ///@}
-//---------------------------------------------------------------------------------------------------------------------
+
 ///@class   _UIParams
 ///@brief   Structure for passing device's specific parameters/settings to the UI via DeviceEdit::DisplayScreen
 ///@details 
 struct _UIParams {
-  const __FlashStringHelper*  FLabel = nullptr;
-  uint16_t  WHandle = INONE;
-  uint8_t   DataType = TBYTE+TDEC+TSET;
-  uint16_t  MinE = 0;
-  uint16_t  Max = 47;
+  const __FlashStringHelper*  FLabel = nullptr;   // Also Enum Label when EnumVal!=EVNONE
+  const __FlashStringHelper*  FNumRng = nullptr;
+  uint16_t  WHandle = INONE;            
+  uint8_t   DataType = TBYTE+TDEC+TSET; // Options in <TGTWidgets.h>
+  uint8_t   EnumList = BNONE;           // Options in Config.h
 };
 extern _UIParams param;
+struct _UIEnums {
+  const __FlashStringHelper* FLabel = nullptr;   // Also Enum Label when EnumVal!=EVNONE
+  char*     Label = nullptr;
+  uint8_t   EnumList = BNONE;         // Options in Config.h
+  uint16_t  EVal = INONE;            
+};
+extern _UIEnums enums;
 //---------------------------------------------------------------------------------------------------------------------
 ///@class   LDeviceI
 ///@brief   Base LDeviceI interface for all devices; the means to communicate with all devices through one interface
 ///@details 
 class LDeviceI {
 public:
-  LDeviceI(uint8_t _bfDataType, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType)
-  : bfDataType(_bfDataType), bfSetgs(_bfSetgs), devUID(_devUID), devType(_devType) { }
-  virtual ~LDeviceI() {}
+  LDeviceI(LDeviceI** _pDevPool, uint8_t _bfDataType, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
+  virtual ~LDeviceI();
   
-  const uint8_t     devType;            // 
+  const uint8_t     devUID;
+  const uint8_t     devType;            // devType for this Device
   const uint8_t     bfDataType;         // setPoint access to InDev's bfDataType
   bool              NewSettings = true; // Flag to determine if new settings were assigned
 
-  virtual uint16_t  Value() = 0;
-  virtual bool      Value(uint16_t _Value) { return false; }
-  virtual void      Loop() {}
-  virtual uint8_t   DevUID() { return devUID; }
-  virtual int       applyMultiOffset(uint16_t _rawValue) { return _rawValue; }
-  virtual uint16_t  unapplyMultiOffset(int _multoffValue) { return _multoffValue; }
-  virtual const _UIParams&  UIParams(uint8_t pEntry) { param={}; return param; }
+  virtual uint16_t  Value() = 0;            ///< Device Value GET
+  virtual bool      Value(uint16_t _Value); ///< Device Value SET
+  virtual void      Loop();                 ///< Device Loop
+  
+  virtual int               applyMultiOffset(uint16_t _rawValue);
+  virtual uint16_t          unapplyMultiOffset(int _multoffValue);
+  virtual _UIEnums&         UILoadEnums(uint8_t _EnumList, uint8_t eEntry);   ///< Enum Lists for UIParams
+  virtual const _UIParams&  UIParams(uint8_t pEntry);                         ///< Device Settings for UI
 
 protected:
+  LDeviceI**  pDevPool = nullptr; 
   BitFields&  bfSetgs;
-  uint8_t     devUID = BNONE;
   bool        bIsValid = false;
+  uint8_t     ePinBit = 0;
+  uint64_t    eFreePins = 0;
+  
+  _UIEnums&         UILoadEnumsDevI(uint8_t _EnumList, uint8_t eEntry); ///< Common Enum Lists for all devices
+  virtual uint64_t  usingPins();                                        ///< returns uint64_t bitFlags of cPins this device is 'using'
+          uint64_t  usedPins();             ///< return uint64_t 1bitFlags for all devices Pin# usage in DevPool[]
+  bool        PinAvailable(uint8_t _Pin);
+  uint8_t     freeIOPin(uint64_t _usedPins, uint8_t LastFreeIOPin = BNONE);   ///< Finds next free IO pin in _usedPins after LastFree pin used.
+  uint8_t     freeANPin(uint64_t _usedPins, uint8_t LastFreeANPin = BNONE);   ///< Finds next free Analog pin in _usedPins after LastFree pin used.
+  uint8_t     freePWMPin(uint64_t _usedPins, uint8_t LastFreePWMPin = BNONE); ///< Finds next free PWM pin in _usedPins after LastFree pin used.
+  
+  // Hardware specific pin use ranges / helpers
+  bool IsAnPin (uint8_t codepin); 
+  bool IsIOPin (uint8_t codepin); // A0-A15 || 10 offset D18-D47
+  bool IsPwmPin(uint8_t codepin); // 10 offset D44-D46 offer PWM
 };
 //---------------------------------------------------------------------------------------------------------------------
 ///@class   LOnePinDev
@@ -194,10 +203,11 @@ protected:
 ///@details Supports devType's DT_ONOFFOUT, DT_ONOFFIN, DT_ANAOUTPUT
 class LOnePinDev : public LDeviceI {
 public:
-  LOnePinDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
+  LOnePinDev(LDeviceI** _pDevPool, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
   ~LOnePinDev();
   uint16_t  Value() override;
   bool      Value(uint16_t _Value) override;
+  uint64_t  usingPins() override;
   const _UIParams&  UIParams(uint8_t pEntry) override;
 
 private:
@@ -212,10 +222,12 @@ private:
 ///@details Includes parameters AINMULT, AINROFFSET, AINSAMPLES
 class LAnalogInDev : public LDeviceI {
 public:
-  LAnalogInDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
+  LAnalogInDev(LDeviceI** _pDevPool, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
   ~LAnalogInDev();
+
   uint16_t  Value() override;
   void      Loop() override;
+  uint64_t  usingPins() override;
   const _UIParams&  UIParams(uint8_t pEntry) override;
   int       applyMultiOffset(uint16_t _rawValue) override;
   uint16_t  unapplyMultiOffset(int _multoffValue) override;
@@ -230,10 +242,12 @@ private:
 //---------------------------------------------------------------------------------------
 class LSonarDev : public LDeviceI {
 public:
-  LSonarDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
+  LSonarDev(LDeviceI** _pDevPool, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
   ~LSonarDev();
+
   uint16_t  Value() override;
   void      Loop() override;
+  uint64_t  usingPins() override;
   const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
   bool      Valid();
@@ -244,11 +258,13 @@ private:
 //---------------------------------------------------------------------------------------
 class LStartStop3W : public LDeviceI {
 public:
-  LStartStop3W(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
+  LStartStop3W(LDeviceI** _pDevPool, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
   ~LStartStop3W();
+
   uint16_t  Value() override;
   bool      Value(uint16_t _Value) override;
   void      Loop() override;
+  uint64_t  usingPins() override;
   const _UIParams&  UIParams(uint8_t pEntry) override; 
 private:
   bool      Valid();
@@ -259,33 +275,34 @@ private:
 //---------------------------------------------------------------------------------------
 class LMathDev : public LDeviceI {
 public:
-  LMathDev(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _pDevPool);
-  uint16_t  Value() override;
-  const _UIParams&  UIParams(uint8_t pEntry) override; 
+  LMathDev(LDeviceI** _pDevPool, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
+  uint16_t          Value()                                         override;
+  _UIEnums&         UILoadEnums(uint8_t _EnumList, uint8_t eEntry)  override;
+  const _UIParams&  UIParams(uint8_t pEntry)                        override; 
 private:
   bool      Valid();
   uint8_t   IN1devUID = BNONE, IN2devUID = BNONE, MathOper = BNONE, IN1poolIdx=BNONE, IN2poolIdx=BNONE;
-  LDeviceI** pDevPool = nullptr;
 };
 //---------------------------------------------------------------------------------------
 class LSetPoint : public LDeviceI {
 public:
-  LSetPoint(BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType, LDeviceI** _pDevPool);
-  uint16_t  Value() override;
-  bool      Value(uint16_t _Value) override;
-  void      Loop() override;
-  const _UIParams&  UIParams(uint8_t pEntry) override; 
+  LSetPoint(LDeviceI** _pDevPool, BitFields& _bfSetgs, uint8_t _devUID, const uint8_t _devType);
+  uint16_t          Value()                                         override;
+  bool              Value(uint16_t _Value)                          override;
+  void              Loop()                                          override;
+  _UIEnums&         UILoadEnums(uint8_t _EnumList, uint8_t eEntry)  override;
+  const _UIParams&  UIParams(uint8_t pEntry)                        override;
 private:
   bool        Valid();
   uint8_t     INdevUID=BNONE, OUTnode=BNONE, OUTdevUID=BNONE;
   uint8_t     INdevPoolIdx=BNONE, OUTdevPoolIdx=BNONE;
-  LDeviceI**  pDevPool = nullptr;
   uint8_t     TimeFrame=0, BelowDo=0, AboveDo=0, EqualDo=0, lastSPState=SETPTSTATENONE;
   uint16_t    Tolerance=0;
   uint32_t    msOutOfTolAbove=0, msOutOfTolBelow=0, msLastLoop=0;
   uint16_t    uiAboveOffBy=0, uiBelowOffBy=0;
   bool        SPSettable=false, CtrlrOn=false, DoOnce=true;
   int         SetPoint=0;
+  static const uint16_t TimeframeTolerance[32] PROGMEM;
 };
 //---------------------------------------------------------------------------------------
 // Local Devices Container
@@ -299,10 +316,10 @@ public:
   void        LDevProcLoop(uint8_t _omitdevUID = BNONE);
   uint16_t    Setgs(uint8_t _devUID, uint8_t _devType, uint8_t _dataType, uint8_t _fieldIdx);
   bool        Setgs(uint8_t _devUID, uint8_t _devType, uint8_t _dataType, uint8_t _fieldIdx, uint16_t _value);
-  uint64_t    UsedPins=0;
+
 protected:  
   BitFields&  bfSetgs;
 private:
   LDeviceI* LDevPool[MAXDEVICES] = {nullptr}; uint8_t LDPidx = 0;
-  char* tmpname; // General use array for DIT get Names
+  char*     tmpname; // General use array for DIT get Names
 };
