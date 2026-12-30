@@ -1,8 +1,6 @@
 #include <TGTWidgets.h>
 #include "DITImplement.h"
 
-#define WHTITLE      0x0A00
-
 #define NAVGETVALS    0xCC
 #define NAVGETSETVAL  0xCB    // Only Used to verify a SETVAL
 

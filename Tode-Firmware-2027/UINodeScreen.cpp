@@ -47,16 +47,16 @@ void NodeScreen::DisplayScreen() {
           AddEnum(EL_CTLONOFF,0,F("OFF"));
           AddEnum(EL_CTLONOFF,1,F("ON"));          
         }
-        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), EL_CTLONOFF, true, dev.DevUID());
+        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), EL_CTLONOFF, true, dev.DevUID(),node.NodeIdx()!=THISNODE);
         break;
       case DT_TESONAR:
-        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row), TUINT+TDEC,dev.DevUID());
+        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row), TUINT+TDEC,dev.DevUID(),nullptr,node.NodeIdx()!=THISNODE);
         break;
       case DT_ANAINPUT:
-        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC,dev.DevUID());
+        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC,dev.DevUID(),nullptr,node.NodeIdx()!=THISNODE);
         break;
       case DT_ANAOUTPUT:
-        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC+TSETPD,dev.DevUID(),F("0:255"));
+        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC+TSETPD,dev.DevUID(),F("0:255"),node.NodeIdx()!=THISNODE);
         break;
       case DT_DLSETPOINT:
         if(NewEnumListF(EL_CTLSTPONOFF)) {
@@ -69,7 +69,7 @@ void NodeScreen::DisplayScreen() {
           tmpDITName[Dits.DITNameChar-1]='L';
         }
         NewWChLabel(0,TFT_COL_X(0), TFT_ROW_Y(row),Dits.DITNameChar,tmpDITName);
-        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), EL_CTLSTPONOFF, true, dev.DevUID());
+        NewWEnumVal (row+1,TFT_COL_X(10), TFT_ROW_Y(row), EL_CTLSTPONOFF, true, dev.DevUID(),node.NodeIdx()!=THISNODE);
         // DVARBIT3 = WHSPTSETBL
         if((dev.DevAttr()&DVARBIT3)!=0) {
           row++;
@@ -78,7 +78,7 @@ void NodeScreen::DisplayScreen() {
         }
         break;
       case DT_DLMATH:
-        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC,dev.DevUID());
+        NewWNumVal( row+1,TFT_COL_X(10), TFT_ROW_Y(row),  TUINT+TDEC,dev.DevUID(),nullptr,node.NodeIdx()!=THISNODE);
         break;
     }
   }
@@ -100,6 +100,7 @@ uint8_t NodeScreen::Navigate(uint8_t _Button) {
   }
   if(RtnNavKey==NAVKEYGET) {
     if(NScrIdx!=THISNODE) Dits.TxGetRemoteDevVals(node.NodeIdx());
+    gettingValue();
   }
   return RtnNavKey;
 }

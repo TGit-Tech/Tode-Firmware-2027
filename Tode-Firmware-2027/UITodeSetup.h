@@ -9,7 +9,6 @@
 #define DITSVER F("0.0.1")
 
 #define THISNODE      0x0000
-#define WHTITLE       0x0A00
 
 // Setup Screen Widget Handles
 #define WHDELRNODE    0xDB08

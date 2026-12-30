@@ -8,7 +8,7 @@
 #include <BitFields.h>
                           // RFSERIAL also defined in UITodeSetup.cpp for RF2USB
 #define RFSERIAL Serial3  // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-//#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
 #define DEVLOOPPERSEC 4   // Determines readings/compare per second on devices. Dig exc.sonar is instant.
 
 // Common #define syntax
@@ -81,7 +81,7 @@ void setup() {
 
   oDSP.initR(INITR_BLACKTAB);   //Initialize ST7735 of the GFX
   
-  ButtonCapture = new KeyPad(/*Debounce*/200, /*HoldRepeat*/2000, /*BuzzPin*/0xFF);
+  ButtonCapture = new KeyPad(/*Debounce*/180, /*HoldRepeat*/2000, /*BuzzPin*/0xFF);
   ButtonCapture->StartCapture();
 
   // Standard RF-DITS protocol settings.
@@ -105,21 +105,22 @@ void setup() {
     //DBSAINFO((R4devUID),("DITS.AddThisNodeDevice(DT_ONOFFOUT, DRW, Relay4)=(devUID)\n"))
   
     // Assign local device settings
-    LDevs.LoadDevice(R1devUID, DT_ONOFFOUT);
+    //LDevs.LoadDevice(R1devUID, DT_ONOFFOUT); // Done automatically through Setgs()
     //Setgs(uint8_t _devUID, uint8_t _devType, uint8_t _dataType, uint8_t _fieldIdx, uint16_t _value)
-    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONEPIN, 20);
+    LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONEPIN, 30); // codePin 30=D20
     LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONEPINPULLUP, false);
     LDevs.Setgs(R1devUID, DT_ONOFFOUT, ONEPINACTLOW, true);
+
     
-    LDevs.LoadDevice(R2devUID, DT_ONOFFOUT);
-    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONEPIN, 21);
+    //LDevs.LoadDevice(R2devUID, DT_ONOFFOUT);
+    LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONEPIN, 31);
     LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONEPINPULLUP, false);
     LDevs.Setgs(R2devUID, DT_ONOFFOUT, ONEPINACTLOW, true);
     
-    LDevs.LoadDevice(R3devUID, DT_STSTP3W);
-    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTRPIN, 22);
+    //LDevs.LoadDevice(R3devUID, DT_STSTP3W);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTRPIN, 32);
     LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTRACTLOW, true);
-    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTPPIN, 23);
+    LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTPPIN, 33);
     LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTPACTLOW, true);
     LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTSPIN, false);
     LDevs.Setgs(R3devUID, DT_STSTP3W, S3WSTSACTLOW, true);
@@ -142,6 +143,8 @@ void setup() {
 
 void loop() {
   uint8_t RtnProcLoop = DITS.ProcLoop();
+  if(dUI.OnScreen!=nullptr) dUI.OnScreen->Loop();
+  
   if(DITS.RNodeValsMaxIdx!=0) { /*Send Received Remote Values to UI*/ 
     uint16_t OnScreenIdx = dUI.OnScreen->NScrIdx;
     if(OnScreenIdx==DITS.RNodeValsNodeIdx) {

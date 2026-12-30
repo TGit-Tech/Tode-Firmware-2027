@@ -51,7 +51,7 @@
 #define EL_RF2USB       18
 
 // Std Widget Handler for Title
-#define WHTITLE       0x0A00    
+#define WHTITLE       0xFFFA  // define same as in TGTWidgets.h
 #define WHDEVNAME     0xDC0E
 #define WHACCESS      0xDD00
 #define WHSCALE       0xDD01
