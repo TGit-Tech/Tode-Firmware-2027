@@ -8,7 +8,7 @@
 #include <BitFields.h>
                           // RFSERIAL also defined in UITodeSetup.cpp for RF2USB
 #define RFSERIAL Serial3  // Tode 'Serial1' JMP-wire (Also Line#92 in DITImplement.h), BD241S 'Serial3' Ebyte
-#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
+//#define RELAYNODE       // On Compile: Comment out for Handheld.  Leave for Node connected to Relays.
 #define DEVLOOPPERSEC 4   // Determines readings/compare per second on devices. Dig exc.sonar is instant.
 
 // Common #define syntax
@@ -37,6 +37,7 @@ DITImplement    DITS(RFSERIAL, LDevs);                      // RF-DITS Engine Im
 TGTEbyte        oEbyte(RFSERIAL,/*M0*/9,/*M1*/8,/*AUX*/50); // Ebyte Radio Interface
 DitsUI          dUI(oDSP,DITS,oEbyte);                      // Tode User-Interface
 
+uint32_t LastButtonPress_ms = 0;
 uint32_t msLastDevLoop = 0; // Local Device Loop spacer
 uint8_t NavKey = 0;         // Button pressed
 char* tmpname;              // General use array for DIT get Names
@@ -144,6 +145,7 @@ void setup() {
 void loop() {
   uint8_t RtnProcLoop = DITS.ProcLoop();
   if(dUI.OnScreen!=nullptr) dUI.OnScreen->Loop();
+  if(millis()-LastButtonPress_ms > DISPLIGHTOFFMS) {digitalWrite(DISPLIGHTPIN, !DISPLIGHTACTIVE);}
   
   if(DITS.RNodeValsMaxIdx!=0) { /*Send Received Remote Values to UI*/ 
     uint16_t OnScreenIdx = dUI.OnScreen->NScrIdx;
@@ -179,7 +181,12 @@ void loop() {
   // Send Button Presses
   //---------------------------------------------------------------------------
   uint8_t yButton = ButtonCapture->Button();
-  if(yButton!=NAVKEYNONE) { 
+  if(yButton!=NAVKEYNONE) {
+    if(millis()-LastButtonPress_ms > DISPLIGHTOFFMS) {
+      digitalWrite(DISPLIGHTPIN, DISPLIGHTACTIVE); 
+      LastButtonPress_ms = millis(); return;
+    }
+    LastButtonPress_ms = millis();
     NavKey = dUI.ScreenNavigate(yButton);
   
     if(NavKey==NAVSETVAL) {

@@ -4,16 +4,17 @@
 #define DB_ENTER  1
 #define DB_INFO   1
 // Debug Flags and Section Active Flags
-#define DBUI      1
-#define DBHW      1
-#define DBDB      1
-#define DBL       1
-#define DBH       1
-#define DBS       1
+#define DBUI      1 // Just U for UI?
+#define DBHW      1 // Just H for hardware (remove)
+#define DBDB      1 // Just D for Data
+#define DBL       1 // L for Link
+#define DBH       1 
+#define DBS       1 // S for System
 
 #define DISPPINS 6,7,5            //BD241S IO-Access backplane Display Pins TFT(cs, dc(rs)(cd), rst)
 #define DISPLIGHTPIN 4            //IO-Access backplane Display Backlight Pin
 #define DISPLIGHTACTIVE HIGH
+#define DISPLIGHTOFFMS  60000
 
 #define THISNODEIDX 0
 
